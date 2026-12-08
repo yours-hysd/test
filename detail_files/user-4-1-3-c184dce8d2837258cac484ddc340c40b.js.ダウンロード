@@ -634,8 +634,6 @@ function rnInitCheckedSlider() {
 }
 
 function rnCommonInit() {
-    if (window.__rnCommonInitDone) return;
-  window.__rnCommonInitDone = true;
   rnRenderNavMakers();
   rnRenderNavCategoryList();
   rnRenderNavCategories();
