@@ -1,0 +1,1306 @@
+$(function() {
+    // ヘッダーのサイズ調整
+    headerAdjust();
+    $(window).on('scroll', function() {
+        headerAdjust();
+    });
+    
+    // カレンダー特定日の設定
+    $('.day-list').each(function() {
+        var month = $(this).attr('data-month');
+        var day = $(this).attr('data-day');
+        var color = $(this).attr('data-color');
+
+        $('.makeshop-calendar' + month +' .day' + day).css({
+            'background-color': color,
+            'color': '#fff',
+            'font-weight': 'bold',
+            'height': '14px'
+        });
+    });
+    
+    // 検索フォーム
+    $('.search-keyword, .search-price, .original-code').on('keypress', function(e) {
+        if (e.keyCode == 13) {
+            $('.search-url')[0].click();
+        }
+    });
+    
+    // ハンバーガーメニュー
+    $('.openbtn').on('click', function() {
+        $(this).toggleClass('active');
+        $('#g-nav').toggleClass('panelactive');
+    });
+    
+    // サイドメニューを閉じる
+    $('#g-nav a').on('click', function() {
+        $('.openbtn').removeClass('active');
+        $('#g-nav').removeClass('panelactive');
+    });
+    
+    // サイドメニューのカテゴリー開閉
+    $('.accordion').on('click', function() {
+        $(this).toggleClass('on').next().slideToggle();
+        $('.accordion').not(this).removeClass('on').next('.close').slideUp();
+    });
+});
+
+function headerAdjust() {
+    var adjustPoint = 20;
+    var scrollTop = $(window).scrollTop();
+    if(scrollTop > adjustPoint) {
+        $('.header').addClass('fix');
+    } else {
+        $('.header').removeClass('fix');
+    }
+}
+
+function MakeShop_afterListCartEntry(data){
+    if (!data.result) {
+        data.method.modal(data.error.message, function() {
+            location.href = '/view/item/' + data.systemCode;
+        });
+
+        return false;
+    }
+}
+
+function MakeShop_afterListFavoriteEntry(data) {
+    if (!data.result) {
+        data.method.modal(data.error.message);
+        return false;
+    }
+
+    $('a[href="' + data.source + '"]').addClass('hide').siblings('.favorite-on').removeClass('hide');
+
+    return false;
+}
+
+function MakeShop_afterListFavoriteRemove(data) {
+    if (!data.result) {
+        data.method.modal(data.error.message);
+        return false;
+    }
+
+    $('a[href="' + data.source + '"]').addClass('hide').siblings('.favorite-off').removeClass('hide');
+
+    return false;
+}
+
+
+
+/* =====================================================================
+   common.js &#8212; 「全ページ共通JS」欄に、既存JSの【末尾に追記】してください
+   内容：ヘッダー（注目ワード・スマホ固定ヘッダー）/ スマホ用ドロワー / サイドナビ・ドロワーの車種・カテゴリ一覧
+   ※ トップページにしかない要素（メインバナー・車種検索フォーム等）には一切触りません。
+     → 商品ページなどでエラーにならず、既存JSの動きも止めません。
+   ※ トップページJS(top.js)より前に読み込まれる位置に置いてください。
+   ===================================================================== */
+
+/* ===== ダミーデータ =====
+   MakeShopに移すときは、この配列をカテゴリの階層（車種別特集ページ > メーカー > 車種（年式））から作ったデータに差し替えます。
+   row は車種名の読みの「行」です（シートの五十音見出し用）。省略すると見出しなしで表示します。 */
+/* =====================================================================
+   車種データ（MakeShopのカテゴリCSVから作成）
+   ・メーカー／車種／ジャンルは、カテゴリ識別コード（ct178 など）で指定しています。
+     URLは、下の rnCategoryUrlPrefix + ID + rnCategoryUrlSuffix で自動で作られます。
+   ・MakeShopのカテゴリを追加・変更したときは、このデータを更新します（CSVを渡していただければ作り直せます）。
+   ・手動で足す場合は、車種を { name: "車種名", id: "ct999", genres: { "外装パーツ": "ct1000", "内装パーツ": "ct1001" } } の形で追加します。
+     genres がない車種は、ジャンルが選べず、車種のカテゴリページへ移動します。
+   ・ジャンル名の表示順は top.js の rnGenres で決まります（そこにない名前は最後に並びます）。
+   サイドバー、スマホメニュー、トップの車種検索、メーカーボタン、ボトムシートの全部がここを参照します。
+   ===================================================================== */
+/* カテゴリページのURL： https://（お店のドメイン）/shopbrand/カテゴリID/#category の、ドメインより後ろの部分 */
+const rnCategoryUrlPrefix = "/shopbrand/";
+const rnCategoryUrlSuffix = "/#category";
+function rnCatUrl(id) { return rnCategoryUrlPrefix + id + rnCategoryUrlSuffix; }
+
+const rnCarSource = [
+  { maker: "トヨタ", slug: "toyota", id: "ct178", models: [
+    { name: "アクア", id: "I228734", genres: { "外装パーツ": "I228735", "内装パーツ": "I228736", "ライト系パーツ": "I228737", "その他": "I228738" } },
+    { name: "40系 アルファード ヴェルファイア", id: "ct665", genres: { "外装パーツ": "ct667", "内装パーツ": "ct666", "ライト系パーツ": "ct668" } },
+    { name: "30系ヴェルファイア/アルファード", id: "ct185", genres: { "外装パーツ": "ct202", "内装パーツ": "ct219", "ライト系パーツ": "ct236", "その他": "ct253", "お得なセット割": "ct270" } },
+    { name: "50系 エスティマ", id: "ct189", genres: { "外装パーツ": "ct206", "内装パーツ": "ct223", "ライト系パーツ": "ct240", "その他": "ct257", "お得なセット割": "ct274" } },
+    { name: "カローラクロス", id: "I232102", genres: { "外装パーツ": "ct480", "内装パーツ": "I232105", "ライト系パーツ": "ct481" } },
+    { name: "カローラスポーツ", id: "I196754", genres: { "外装パーツ": "ct1044", "内装パーツ": "ct1043", "ライト系パーツ": "I196755" } },
+    { name: "カローラセダン", id: "ct894", genres: { "外装パーツ": "ct896", "内装パーツ": "ct895", "ライト系パーツ": "ct897" } },
+    { name: "カローラツーリング", id: "ct885", genres: { "外装パーツ": "ct887", "内装パーツ": "ct886", "ライト系パーツ": "ct888" } },
+    { name: "クラウン 210系", id: "ct187", genres: { "外装パーツ": "ct204", "内装パーツ": "ct221", "ライト系パーツ": "ct238", "その他": "ct255", "お得なセット割": "ct272" } },
+    { name: "クラウン 220系", id: "ct188", genres: { "外装パーツ": "ct205", "内装パーツ": "ct222", "ライト系パーツ": "ct239", "その他": "ct256", "お得なセット割": "ct273" } },
+    { name: "クラウン クロスオーバー", id: "ct622", genres: { "外装パーツ": "ct624", "内装パーツ": "ct623", "ライト系パーツ": "ct625" } },
+    { name: "クラウン スポーツ", id: "ct731", genres: { "外装パーツ": "ct733", "内装パーツ": "ct732", "ライト系パーツ": "ct734" } },
+    { name: "クラウン セダン", id: "ct761", genres: { "外装パーツ": "ct763", "内装パーツ": "ct762", "ライト系パーツ": "ct764" } },
+    { name: "クラウンエステート", id: "ct959", genres: { "外装パーツ": "ct961", "内装パーツ": "ct960", "ライト系パーツ": "ct962" } },
+    { name: "C-HR", id: "ct179", genres: { "外装パーツ": "ct180", "内装パーツ": "ct214", "ライト系パーツ": "ct231", "その他": "ct248", "お得なセット割": "ct265" } },
+    { name: "シエンタ", id: "I247893", genres: { "外装パーツ": "I247894", "内装パーツ": "ct564", "ライト系パーツ": "I247903" } },
+    { name: "タウンエース", id: "ct676", genres: { "外装パーツ": "ct678", "内装パーツ": "ct677", "ライト系パーツ": "ct679" } },
+    { name: "80系 ノア ヴォクシー エスクァイア", id: "ct889", genres: { "外装パーツ": "ct891", "内装パーツ": "ct890", "ライト系パーツ": "ct892" } },
+    { name: "90系 ノア・ヴォクシー", id: "ct485", genres: { "外装パーツ": "ct487", "内装パーツ": "ct486", "ライト系パーツ": "ct488", "その他": "ct489", "お得なセット割": "ct490" } },
+    { name: "ハイエース", id: "ct605", genres: { "外装パーツ": "ct606", "内装パーツ": "ct607", "ライト系パーツ": "ct608" } },
+    { name: "ハイラックス GUN226", id: "ct1061", genres: { "外装パーツ": "ct1063", "内装パーツ": "ct1064", "ライト系パーツ": "ct1062" } },
+    { name: "ハイラックス後期", id: "ct863", genres: { "外装パーツ": "ct865", "内装パーツ": "ct864", "ライト系パーツ": "ct866" } },
+    { name: "86 BRZ", id: "ct795", genres: { "外装パーツ": "ct797", "内装パーツ": "ct796", "ライト系パーツ": "ct798" } },
+    { name: "60系 ハリアー", id: "ct186", genres: { "外装パーツ": "ct203", "内装パーツ": "ct220", "ライト系パーツ": "ct237", "その他": "ct254", "お得なセット割": "ct271" } },
+    { name: "80系ハリアー", id: "I212013", genres: { "外装パーツ": "I212016", "内装パーツ": "ct374", "ライト系パーツ": "ct375" } },
+    { name: "50系プリウス", id: "ct181", genres: { "外装パーツ": "ct198", "内装パーツ": "ct215", "ライト系パーツ": "ct232", "その他": "ct249", "お得なセット割": "ct266" } },
+    { name: "60系 プリウス", id: "ct618", genres: { "外装パーツ": "ct620", "内装パーツ": "ct619", "ライト系パーツ": "ct621" } },
+    { name: "ヤリス", id: "ct193", genres: { "外装パーツ": "ct210", "内装パーツ": "ct227", "ライト系パーツ": "ct244", "その他": "ct261", "お得なセット割": "ct278" } },
+    { name: "ヤリスクロス", id: "I213070", genres: { "外装パーツ": "I213073", "内装パーツ": "ct376", "ライト系パーツ": "I213072", "その他": "I213074" } },
+    { name: "ライズ", id: "ct192", genres: { "外装パーツ": "ct209", "内装パーツ": "ct226", "ライト系パーツ": "ct243", "その他": "ct260", "お得なセット割": "ct277" } },
+    { name: "RAV4", id: "ct191", genres: { "外装パーツ": "ct208", "内装パーツ": "ct225", "ライト系パーツ": "ct242", "その他": "ct259", "お得なセット割": "ct276" } },
+    { name: "RAV4 AXAN64", id: "ct1033", genres: { "外装パーツ": "ct1035", "内装パーツ": "ct1036", "ライト系パーツ": "ct1034" } },
+    { name: "ランドクルーザー 250", id: "ct825", genres: { "外装パーツ": "ct827", "内装パーツ": "ct826", "ライト系パーツ": "ct828" } },
+    { name: "ランドクルーザー 70", id: "ct806", genres: { "外装パーツ": "ct808", "内装パーツ": "ct807", "ライト系パーツ": "ct809" } },
+    { name: "ランドクルーザー FJ", id: "ct1045", genres: { "外装パーツ": "ct1047", "内装パーツ": "ct1048", "ライト系パーツ": "ct1046" } },
+    { name: "ランドクルーザー プラド150系", id: "ct631", genres: { "外装パーツ": "ct633", "内装パーツ": "ct632", "ライト系パーツ": "ct634" } },
+    { name: "ルーミー", id: "ct190", genres: { "外装パーツ": "ct207", "内装パーツ": "ct224", "ライト系パーツ": "ct241", "その他": "ct258", "お得なセット割": "ct275" } },
+  ] },
+  { maker: "ホンダ", slug: "honda", id: "ct285", models: [
+    { name: "ヴェゼル", id: "ct325", genres: { "外装パーツ": "ct457", "内装パーツ": "ct458", "ライト系パーツ": "ct456" } },
+    { name: "ヴェゼル RV系", id: "I222378", genres: { "外装パーツ": "I222379", "内装パーツ": "I222380", "ライト系パーツ": "I222381" } },
+    { name: "N-VAN", id: "I223397" },
+    { name: "N-BOX", id: "ct324" },
+    { name: "【JF5/6】N-BOX/N-BOXカスタム", id: "I268407", genres: { "外装パーツ": "I268408", "内装パーツ": "I268409", "電子パーツ": "I268479" } },
+    { name: "N-BOX/N-BOXカスタム JF5 JF6", id: "ct724", genres: { "外装パーツ": "ct726", "内装パーツ": "ct725", "ライト系パーツ": "ct727" } },
+    { name: "N-BOXカスタム", id: "ct287", genres: { "外装パーツ": "ct292", "内装パーツ": "ct297", "ライト系パーツ": "ct302", "その他": "ct307", "お得なセット割": "ct312" } },
+    { name: "N-WGN", id: "ct867", genres: { "外装パーツ": "ct869", "内装パーツ": "ct868", "ライト系パーツ": "ct870" } },
+    { name: "GRフィット", id: "ct288", genres: { "外装パーツ": "ct293", "内装パーツ": "ct298", "ライト系パーツ": "ct303", "その他": "ct308", "お得なセット割": "ct313" } },
+    { name: "ステップワゴン", id: "ct991" },
+    { name: "ステップワゴン RP", id: "I245274", genres: { "外装パーツ": "I245275", "内装パーツ": "I245276", "ライト系パーツ": "I245277", "その他": "I245278" } },
+    { name: "ステップワゴン RP6/RP7/RP8", id: "ct882", genres: { "外装パーツ": "ct989", "内装パーツ": "ct883", "ライト系パーツ": "ct990" } },
+    { name: "ZR-V", id: "ct597", genres: { "外装パーツ": "ct598", "内装パーツ": "ct599", "ライト系パーツ": "ct600" } },
+    { name: "WR-V", id: "ct799", genres: { "外装パーツ": "ct801", "内装パーツ": "ct800", "ライト系パーツ": "ct802", "電子パーツ": "I275122" } },
+    { name: "フリード GT系", id: "ct858", genres: { "外装パーツ": "ct860", "内装パーツ": "ct859", "ライト系パーツ": "ct861" } },
+  ] },
+  { maker: "ニッサン", slug: "nissan", id: "ct282", models: [
+    { name: "アリア", id: "I246979", genres: { "外装パーツ": "I246982", "内装パーツ": "I246980", "ライト系パーツ": "ct876" } },
+    { name: "T33 エクストレイル", id: "I247110", genres: { "外装パーツ": "I247113", "内装パーツ": "ct590", "ライト系パーツ": "I247112" } },
+    { name: "エルグランド E53系", id: "ct1071", genres: { "外装パーツ": "ct1073", "内装パーツ": "ct1074", "ライト系パーツ": "ct1072" } },
+    { name: "オーラ", id: "ct872", genres: { "外装パーツ": "ct874", "内装パーツ": "ct873", "ライト系パーツ": "ct875" } },
+    { name: "キックス P15", id: "I212010", genres: { "外装パーツ": "I212021", "内装パーツ": "I212011", "ライト系パーツ": "ct377" } },
+    { name: "キックス P16", id: "ct1054", genres: { "外装パーツ": "ct1056", "内装パーツ": "ct1057", "ライト系パーツ": "ct1055" } },
+    { name: "サクラ", id: "I246650", genres: { "外装パーツ": "ct533", "内装パーツ": "ct532" } },
+    { name: "C27 セレナ", id: "ct283", genres: { "外装パーツ": "ct290", "内装パーツ": "ct295", "ライト系パーツ": "ct300", "その他": "ct305", "お得なセット割": "ct310" } },
+    { name: "C28 セレナ", id: "ct588", genres: { "外装パーツ": "ct589", "内装パーツ": "ct591", "ライト系パーツ": "ct592" } },
+    { name: "デイズ", id: "ct742", genres: { "外装パーツ": "ct744", "内装パーツ": "ct743", "ライト系パーツ": "ct745" } },
+    { name: "E12 ノート", id: "ct284", genres: { "外装パーツ": "ct291", "内装パーツ": "ct296", "ライト系パーツ": "ct301", "その他": "ct306", "お得なセット割": "ct311" } },
+    { name: "E13 ノート", id: "I215898", genres: { "外装パーツ": "I215899", "内装パーツ": "I215900", "ライト系パーツ": "I215901" } },
+    { name: "リーフ", id: "ct898", genres: { "外装パーツ": "ct900", "内装パーツ": "ct899", "ライト系パーツ": "ct901" } },
+    { name: "ルークス", id: "I247386", genres: { "ライト系パーツ": "I270156" } },
+    { name: "ルークス 2025年(令和7年) 11月\uFF5E", id: "ct1006", genres: { "外装パーツ": "ct1008", "内装パーツ": "ct1009", "ライト系パーツ": "ct1007" } },
+  ] },
+  { maker: "マツダ", slug: "mazda", id: "ct315", models: [
+    { name: "EKクロス", id: "ct323" },
+    { name: "CX-3", id: "ct319" },
+    { name: "CX-5", id: "ct320" },
+    { name: "CX-5 KM系", id: "ct1080", genres: { "外装パーツ": "ct1082", "内装パーツ": "ct1083", "ライト系パーツ": "ct1081" } },
+    { name: "CX-8", id: "ct321", genres: { "外装パーツ": "ct662", "内装パーツ": "ct661", "ライト系パーツ": "ct663" } },
+    { name: "マツダ3", id: "ct322" },
+  ] },
+  { maker: "スズキ", slug: "suzuki", id: "ct316", models: [
+    { name: "イグニス", id: "ct337" },
+    { name: "エヴリィワゴン", id: "ct343" },
+    { name: "ジムニー", id: "ct339" },
+    { name: "スズキ ジムニー ノマド", id: "ct937", genres: { "外装パーツ": "ct939", "内装パーツ": "ct938", "ライト系パーツ": "ct940" } },
+    { name: "スイフト ZCEDS ZDEDS ZCDDS ZDDDS", id: "I270711", genres: { "外装パーツ": "ct749", "内装パーツ": "ct748", "ライト系パーツ": "I270713" } },
+    { name: "スペーシア カスタム MK32S MK42S", id: "ct341", genres: { "外装パーツ": "ct953", "内装パーツ": "ct952", "ライト系パーツ": "ct954" } },
+    { name: "スペーシア カスタム ギア", id: "ct955", genres: { "外装パーツ": "ct957", "内装パーツ": "ct956", "ライト系パーツ": "ct958" } },
+    { name: "スペーシア ベース", id: "ct927", genres: { "外装パーツ": "ct929", "内装パーツ": "ct928", "ライト系パーツ": "ct930" } },
+    { name: "スペーシア・スペーシアカスタム MK94S MK54S", id: "ct813", genres: { "外装パーツ": "ct815", "内装パーツ": "ct814", "ライト系パーツ": "ct816" } },
+    { name: "ソリオ", id: "ct340" },
+    { name: "ソリオ ソリオバンデット MAD7S", id: "ct944", genres: { "外装パーツ": "ct946", "内装パーツ": "ct945", "ライト系パーツ": "ct947" } },
+    { name: "ハスラー", id: "ct336", genres: { "外装パーツ": "ct628", "内装パーツ": "ct627", "ライト系パーツ": "ct629" } },
+    { name: "フロンクス", id: "ct877", genres: { "外装パーツ": "ct879", "内装パーツ": "ct878", "ライト系パーツ": "ct880" } },
+    { name: "ワゴンR", id: "ct342" },
+  ] },
+  { maker: "ダイハツ", slug: "daihatsu", id: "ct317", models: [
+    { name: "ウェイク", id: "ct344" },
+    { name: "タフト", id: "I213953", genres: { "外装パーツ": "ct437", "内装パーツ": "ct438", "ライト系パーツ": "ct439", "その他": "ct440" } },
+    { name: "タント", id: "ct346" },
+    { name: "タント カスタム", id: "ct983", genres: { "外装パーツ": "ct985", "内装パーツ": "ct986", "ライト系パーツ": "ct984" } },
+    { name: "ハイゼット", id: "ct587", genres: { "外装パーツ": "ct602", "内装パーツ": "ct603", "ライト系パーツ": "ct604" } },
+    { name: "ムーヴ LA850S LA860S", id: "ct968", genres: { "外装パーツ": "ct970", "内装パーツ": "ct969", "ライト系パーツ": "ct971" } },
+    { name: "ムーヴ キャンバス", id: "ct593", genres: { "外装パーツ": "ct594", "内装パーツ": "ct595", "ライト系パーツ": "ct596" } },
+    { name: "ロッキー", id: "ct345" },
+  ] },
+  { maker: "ミツビシ", slug: "mitsubishi", id: "ct286", models: [
+    { name: "アウトランダー", id: "ct333" },
+    { name: "EKクロス", id: "ct335", genres: { "外装パーツ": "ct853", "内装パーツ": "ct854", "ライト系パーツ": "ct855" } },
+    { name: "エクリプス", id: "ct334" },
+    { name: "デリカ ミニ 2025年9月まで", id: "ct651", genres: { "外装パーツ": "ct653", "内装パーツ": "ct652", "ライト系パーツ": "ct654" } },
+    { name: "デリカ ミニ BA1/2/5/6A 2025年10月\uFF5E", id: "ct1026", genres: { "外装パーツ": "ct1030", "内装パーツ": "ct1029", "ライト系パーツ": "ct1031" } },
+    { name: "デリカD:5", id: "ct289", genres: { "外装パーツ": "ct294", "内装パーツ": "ct299", "ライト系パーツ": "ct304", "その他": "ct309", "お得なセット割": "ct314" } },
+    { name: "デリカミニ", id: "I259057", genres: { "内装パーツ": "I259060" } },
+    { name: "トライトン", id: "ct849", genres: { "外装パーツ": "ct851", "内装パーツ": "ct850", "ライト系パーツ": "ct852" } },
+  ] },
+  { maker: "レクサス", slug: "lexus", id: "ct714", models: [
+    { name: "RX", id: "ct884" },
+    { name: "RZ450e", id: "ct715", genres: { "外装パーツ": "ct717", "内装パーツ": "ct716", "ライト系パーツ": "ct718" } },
+    { name: "LBX", id: "ct785", genres: { "外装パーツ": "ct787", "内装パーツ": "ct786", "ライト系パーツ": "ct788" } },
+  ] },
+  { maker: "スバル", slug: "subaru", id: "ct318", models: [
+    { name: "フォレスター", id: "ct330" },
+    { name: "レヴォーグ", id: "ct331" },
+  ] },
+];
+
+/* 上のIDデータから、画面で使う rnCarData（メーカー／車種／ジャンルのURL付き）を作ります */
+let rnCarData = rnCarSource.map((maker) => ({
+  maker: maker.maker,
+  slug: maker.slug,
+  url: rnCatUrl(maker.id),
+  models: maker.models.map((model) => {
+    const item = { name: model.name, url: rnCatUrl(model.id) };
+    if (model.genres) {
+      item.genres = {};
+      Object.keys(model.genres).forEach((name) => { item.genres[name] = rnCatUrl(model.genres[name]); });
+    }
+    return item;
+  }),
+}));
+
+/* 「カテゴリから探す」に表示するカテゴリ名（14個）。MakeShopのカテゴリ名と完全に同じにすると、そのカテゴリへリンクします */
+const rnCategories = ["電装系パーツ", "マット", "LED", "LEDアクセサリー", "カッティングシート", "アクセサリー", "メッキパーツ", "アウトドア", "洗車アイテム", "洗車用品/ケア用品", "HID", "内装パーツ", "保護アイテム"];
+
+/* ===== 共通部品 ===== */
+const rnImageIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg>';
+/* ダミー画像（グレーの枠＋画像アイコン）。実際の画像に差し替えるときは、この部品を <img> に置き換えます */
+function rnPlaceholder() {
+  const box = document.createElement("span");
+  box.className = "rn-placeholder";
+  box.setAttribute("aria-hidden", "true");
+  box.innerHTML = rnImageIcon;
+  return box;
+}
+function rnEscape(value) {
+  return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+}
+function rnFillSelect(select, placeholder, entries) {
+  select.replaceChildren(new Option(placeholder, ""));
+  entries.forEach((entry) => select.add(new Option(entry.label, entry.value)));
+}
+
+/* ===== ヘッダー ===== */
+/* PC検索欄の幅に合わせ、収まる注目ワードだけを1行に表示します。 */
+function rnInitHotwords() {
+  const visible = document.getElementById("rn-hotwords-visible");
+  const more = document.getElementById("rn-hotwords-more");
+  const overflow = document.getElementById("rn-hotwords-overflow");
+  if (!visible) return;
+
+  /* 「もっと見る」は使わず、入りきらない分は横スクロール（PC・スマホ共通）。念のため overflow 側に残っている語は戻します。 */
+  if (overflow) visible.append(...overflow.querySelectorAll("a"));
+  if (more) more.hidden = true;
+
+  /* PC：スクロールバーは出さず、マウスのドラッグ（トラックパッドの横スワイプも可）で動かす */
+  let startX = 0, startLeft = 0, dragging = false, moved = false;
+  visible.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "mouse") return;
+    dragging = true; moved = false; startX = e.clientX; startLeft = visible.scrollLeft;
+  });
+  window.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - startX;
+    if (Math.abs(dx) > 4) moved = true;
+    visible.scrollLeft = startLeft - dx;
+  });
+  window.addEventListener("pointerup", () => { dragging = false; });
+  visible.addEventListener("click", (e) => { if (moved) { e.preventDefault(); moved = false; } }, true);
+}
+/* ヘッダーの検索：Enterキーで、リンク型の検索ボタンを押したことにする */
+function rnInitHeaderSearch() {
+  const form = document.querySelector(".rn-header .rn-search");
+  if (!form) return;
+  const link = form.querySelector("a.search-url");
+  form.addEventListener("submit", (e) => { e.preventDefault(); if (link) link.click(); });
+}
+/* スマホ：ヘッダーのロゴ段は画面上部に固定、注目ワードの行はスクロールで隠れる（固定の動きはCSSで行う）。
+   ここでは、スクロールしたかどうかのクラス（rn-is-scrolled）だけを切り替えます。 */
+function rnInitMobileHeader() {
+  const header = document.querySelector(".rn-header");
+  if (!header) return;
+  const mq = window.matchMedia("(max-width: 899px)");
+  const update = () => {
+    header.classList.toggle("rn-is-scrolled", mq.matches && window.scrollY > 24);
+  };
+  update();
+  window.addEventListener("scroll", update, { passive: true });
+  window.addEventListener("resize", update);
+}
+
+/* ===== スマートフォン用ハンバーガーメニュー ===== */
+let rnMenuOpen = null, rnMenuClose = null, rnMenuDrawer = null, rnDrawerBackdrop = null, rnDrawerLastFocus = null;
+/* ===== スマートフォン用ハンバーガーメニュー ===== */
+function rnOpenDrawer() {
+  rnDrawerLastFocus = document.activeElement;
+  rnMenuDrawer.inert = false;
+  rnMenuDrawer.setAttribute("aria-hidden", "false");
+  rnMenuOpen.setAttribute("aria-expanded", "true");
+  rnDrawerBackdrop.hidden = false;
+  requestAnimationFrame(() => {
+    rnMenuDrawer.classList.add("is-open");
+    rnDrawerBackdrop.classList.add("is-open");
+  });
+  document.body.style.overflow = "hidden";
+  rnMenuClose.focus();
+}
+function rnCloseDrawer() {
+  rnMenuDrawer.classList.remove("is-open");
+  rnDrawerBackdrop.classList.remove("is-open");
+  rnMenuDrawer.setAttribute("aria-hidden", "true");
+  rnMenuOpen.setAttribute("aria-expanded", "false");
+  rnMenuDrawer.inert = true;
+  rnDrawerBackdrop.hidden = true;
+  document.body.style.overflow = "";
+  if (rnDrawerLastFocus && rnDrawerLastFocus.focus) rnDrawerLastFocus.focus();
+}
+function rnInitDrawer() {
+  rnMenuOpen = document.getElementById("rn-menu-open");
+  rnMenuClose = document.getElementById("rn-menu-close");
+  rnMenuDrawer = document.getElementById("rn-menu-drawer");
+  rnDrawerBackdrop = document.getElementById("rn-drawer-backdrop");
+  if (!rnMenuOpen || !rnMenuClose || !rnMenuDrawer || !rnDrawerBackdrop) return;
+  rnMenuOpen.addEventListener("click", rnOpenDrawer);
+  rnMenuClose.addEventListener("click", rnCloseDrawer);
+  rnDrawerBackdrop.addEventListener("click", rnCloseDrawer);
+  rnMenuDrawer.addEventListener("click", (event) => {
+    if (event.target.closest("a")) rnCloseDrawer();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && rnMenuDrawer.classList.contains("is-open")) rnCloseDrawer();
+    if (event.key === "Tab" && rnMenuDrawer.classList.contains("is-open")) {
+      const focusable = Array.from(rnMenuDrawer.querySelectorAll('a[href], button:not([disabled]), summary'))
+        .filter((element) => element.offsetParent !== null);
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    }
+  });
+}
+
+/* ===== サイドナビ・ドロワー：車種から探す（メーカー > 車種） =====
+   ※ コンテナに data-rn-server が付いている場合は、MakeShopのタグで出力済みなので何もしません。
+   ★差し替え: rnCarData を MakeShop のカテゴリ階層から作ったデータに置き換えるか、
+              この関数ごとループタグで書いたHTMLに置き換えます。 */
+function rnBuildMakerGroup(maker, groupClass, modelClass) {
+  const group = document.createElement("details");
+  group.className = groupClass;
+  const summary = document.createElement("summary");
+  summary.textContent = maker.maker;
+  group.append(summary);
+  maker.models.forEach((model) => {
+    const link = document.createElement("a");
+    link.className = modelClass;
+    link.href = model.url;
+    const name = document.createElement("span");
+    name.textContent = model.name;
+    const thumbnail = rnPlaceholder();
+    thumbnail.classList.add(modelClass + "__thumb");
+    link.append(name, thumbnail);
+    group.append(link);
+  });
+  return group;
+}
+function rnRenderNavMakers() {
+  const sidebarMakers = document.getElementById("rn-sidebar-makers");
+  const drawerMakers = document.getElementById("rn-drawer-makers");
+  rnCarData.forEach((maker) => {
+    if (sidebarMakers && !sidebarMakers.hasAttribute("data-rn-server")) sidebarMakers.append(rnBuildMakerGroup(maker, "rn-sidebar-maker", "rn-sidebar-model"));
+    if (drawerMakers && !drawerMakers.hasAttribute("data-rn-server")) drawerMakers.append(rnBuildMakerGroup(maker, "rn-drawer-maker", "rn-drawer-model"));
+  });
+}
+
+/* ===== サイドナビ・ドロワー：カテゴリ選択 =====
+   ★差し替え: rnCategories と /view/category/category-N を、MakeShopのカテゴリ名・カテゴリURLに置き換えます。 */
+function rnRenderNavCategories() {
+  const targets = [
+    document.getElementById("rn-drawer-category"),
+    document.getElementById("rn-sidebar-category")
+  ];
+  const sidebarCategories = document.getElementById("rn-sidebar-categories");
+  const drawerCategories = document.getElementById("rn-drawer-categories");
+  rnCategories.forEach((name, index) => {
+    const url = `/view/category/category-${index + 1}`;
+    targets.forEach((select) => { if (select && !select.hasAttribute("data-rn-server")) select.add(new Option(name, url)); });
+    if (sidebarCategories) {
+      const item = document.createElement("li");
+      const link = document.createElement("a");
+      link.className = "rn-sidebar__link";
+      link.href = url;
+      link.textContent = name;
+      item.append(link);
+      sidebarCategories.append(item);
+    }
+    if (drawerCategories) {
+      const link = document.createElement("a");
+      link.href = url;
+      link.textContent = name;
+      drawerCategories.append(link);
+    }
+  });
+}
+
+/* ===== MakeShopのカテゴリとの連動 =====
+   module-header.html に出力した非表示のカテゴリ一覧（#rn-category-tree）を読み取り、
+   ・「車種から探す」：上の rnCarData（CSVから作成した車種データ）を使います。
+   ・「カテゴリから探す」：rnCategories（上のほう）の名前と同じカテゴリのURLを使います。
+   名前が一致しないものは、元のダミーのまま（または表示しない）になります。
+   ★ 名前は、MakeShopのカテゴリ名と【完全に同じ】にしてください。 */
+function rnNormName(text) { return String(text).replace(/\s+/g, ""); }
+function rnReadCategoryTree() {
+  const tree = document.getElementById("rn-category-tree");
+  if (!tree) return [];
+  const readLink = (li) => {
+    for (const child of li.children) if (child.tagName === "A") return { name: child.textContent.trim(), url: child.getAttribute("href") };
+    return null;
+  };
+  const nodes = [];
+  Array.from(tree.children).forEach((li) => {
+    const self = readLink(li);
+    if (!self) return;
+    const children = [];
+    Array.from(li.children).forEach((ul) => {
+      if (ul.tagName === "UL") Array.from(ul.children).forEach((cli) => { const c = readLink(cli); if (c) children.push(c); });
+    });
+    nodes.push({ name: self.name, url: self.url, children });
+  });
+  return nodes;
+}
+function rnFindCategory(name) {
+  const key = rnNormName(name);
+  const tree = rnReadCategoryTree();
+  const top = tree.find((node) => rnNormName(node.name) === key);
+  if (top) return top;
+  for (const node of tree) {
+    const child = node.children.find((c) => rnNormName(c.name) === key);
+    if (child) return { name: child.name, url: child.url, children: [] };
+  }
+  return null;
+}
+function rnFindCategoryUrl(name) {
+  const found = rnFindCategory(name);
+  if (!found && window.console) console.warn("[rn] MakeShopに同名のカテゴリがありません: " + name);
+  return found ? found.url : null;
+}
+/* ===== サイドナビ・ドロワー：カテゴリーから探す =====
+   表示するカテゴリーは、トップの「カテゴリから探す」と同じ rnCategories（上のほう）です。
+   ・リンク先と下位カテゴリー：MakeShopの同名カテゴリ（非表示のカテゴリ一覧 #rn-category-tree）から自動で取得します。
+   ・下位カテゴリーを手動で決めたい場合は、下の rnCategoryChildren にカテゴリ名をキーにして書きます（書いたものが優先されます）。
+       例）"LED": [ { name: "LEDバルブ", id: "ct123" }, { name: "LEDテープ", url: "/shopbrand/ct124/#category" } ],
+       id（カテゴリ識別コード）を書くと、URLは自動で作られます。url を直接書いてもOKです。
+   ★カテゴリ名は、MakeShopのカテゴリ名と完全に同じにしてください。一致しないものは表示されません（コンソールに警告）。 */
+const rnCategoryChildren = {
+};
+function rnBuildCategoryNode(node, groupClass, childClass, singleClass) {
+  if (!node.children.length) {
+    const single = document.createElement("a");
+    single.className = singleClass;
+    single.href = node.url;
+    single.textContent = node.name;
+    return single;
+  }
+  const group = document.createElement("details");
+  group.className = groupClass;
+  const summary = document.createElement("summary");
+  summary.textContent = node.name;
+  group.append(summary);
+  [{ name: "すべての" + node.name, url: node.url }].concat(node.children).forEach((child) => {
+    const link = document.createElement("a");
+    link.className = childClass;
+    link.href = child.url;
+    const label = document.createElement("span");
+    label.textContent = child.name;
+    link.append(label);
+    group.append(link);
+  });
+  return group;
+}
+function rnRenderNavCategoryList() {
+  const nodes = [];
+  rnCategories.forEach((name) => {
+    const found = rnFindCategory(name);
+    if (!found) { if (window.console) console.warn("[rn] MakeShopに同名のカテゴリがありません: " + name); return; }
+    const manual = rnCategoryChildren[name];
+    const children = manual ? manual.map((child) => ({ name: child.name, url: child.url || rnCatUrl(child.id) })) : found.children;
+    nodes.push({ name: found.name, url: found.url, children });
+  });
+  [["rn-sidebar-cats", "rn-sidebar-maker", "rn-sidebar-model", "rn-sidebar-single"], ["rn-drawer-cats", "rn-drawer-maker", "rn-drawer-model", "rn-drawer-single"]].forEach(([id, group, child, single]) => {
+    const container = document.getElementById(id);
+    if (!container || !nodes.length) return;
+    nodes.forEach((node) => container.append(rnBuildCategoryNode(node, group, child, single)));
+    const section = container.closest("section");
+    if (section) section.hidden = false;
+  });
+}
+
+/* ===== 初期化（要素がないページでは何もしません） ===== */
+/* ===== 営業日カレンダー：休業日・今日の色付け（サイドナビ／ハンバーガーナビ共通） =====
+   .day-list（ハンバーガー内は .rn-day-list）の data-day の日を、リニューアル前と同じ薄いピンクにします（文字は読める色に上書き）。
+   「今月」のカレンダーの今日は水色で表示します。色を変えたい場合は下の2つの色を書き換えてください。 */
+const rnCalendarHolidayColor = "#f9c6b8";
+const rnCalendarTodayColor = "#00a0e9";
+function rnInitCalendars() {
+  const today = new Date().getDate();
+  const textColor = (cell) => cell.cellIndex === 0 ? "#e0301e" : cell.cellIndex === 6 ? "#1b64c9" : "#222";
+  document.querySelectorAll(".rn-sidebar-calendar").forEach((wrap) => {
+    const cells = Array.from(wrap.querySelectorAll("table td"));
+    const paint = (cell, background, color, weight) => {
+      cell.style.setProperty("background-color", background, "important");
+      cell.style.setProperty("color", color, "important");
+      cell.style.setProperty("font-weight", weight, "important");
+    };
+    wrap.querySelectorAll(".day-list, .rn-day-list").forEach((input) => {
+      const day = String(parseInt(input.dataset.day, 10));
+      cells.forEach((cell) => { if (cell.textContent.trim() === day) paint(cell, rnCalendarHolidayColor, textColor(cell), "400"); });
+    });
+    if (wrap.querySelector(".calendar-title.this-month")) {
+      cells.forEach((cell) => { if (cell.textContent.trim() === String(today)) paint(cell, rnCalendarTodayColor, "#fff", "700"); });
+    }
+  });
+}
+
+/* ===== 周年ロゴ：data-years の数字を、バッジの数字とロゴ下の「21年の…」に反映 ===== */
+function rnInitAnniversary() {
+  document.querySelectorAll(".rn-anniversary[data-years]").forEach((badge) => {
+    const years = String(badge.dataset.years).trim();
+    const num = badge.querySelector(".rn-anniversary__num b");
+    if (num) num.textContent = years;
+    badge.classList.toggle("rn-anniversary--long", years.length >= 3);
+    badge.setAttribute("role", "img");
+    badge.setAttribute("aria-label", years + "\u5468\u5e74");
+    document.querySelectorAll(".rn-tagline__years").forEach((text) => { text.textContent = years; });
+  });
+}
+
+/* ===== 下部固定メニュー：下にスクロールで隠し、上にスクロールで表示 ===== */
+function rnInitBottomNav() {
+  const nav = document.querySelector(".rn-bottom-nav");
+  if (!nav) return;
+  let lastY = window.pageYOffset, ticking = false;
+  window.addEventListener("scroll", () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      const y = window.pageYOffset, diff = y - lastY;
+      const bottom = y + window.innerHeight >= document.documentElement.scrollHeight - 4;
+      if (y < 60 || diff < -6 || bottom) nav.classList.remove("rn-is-hidden");
+      else if (diff > 6) nav.classList.add("rn-is-hidden");
+      if (Math.abs(diff) > 6) lastY = y;
+      ticking = false;
+    });
+  }, { passive: true });
+}
+
+/* ===== 最近チェックしたアイテム：PCは左右の矢印で送る（新商品と同じ見た目。自動で流れる動きはなし）。
+   スマホは横スワイプのまま。JSが動かなくても横スクロールで見られます。 ===== */
+function rnInitCheckedSlider() {
+  const list = document.querySelector(".rn-checked__list");
+  if (!list || list.dataset.rnSlider) return;
+  list.dataset.rnSlider = "1";
+  const wrap = document.createElement("div");
+  wrap.className = "rn-slider";
+  list.parentNode.insertBefore(wrap, list);
+  wrap.append(list);
+  const makeButton = (direction, label) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "rn-slider__button rn-slider__button--" + direction;
+    button.setAttribute("aria-label", label);
+    wrap.append(button);
+    return button;
+  };
+  const prev = makeButton("prev", "前の商品を見る");
+  const next = makeButton("next", "次の商品を見る");
+  const move = (direction) => {
+    const card = list.firstElementChild;
+    if (!card) return;
+    const gap = parseFloat(getComputedStyle(list).columnGap) || 0;
+    const cardWidth = card.getBoundingClientRect().width + gap;
+    const perPage = Math.max(1, Math.round(list.clientWidth / cardWidth));
+    const atEnd = list.scrollLeft + list.clientWidth >= list.scrollWidth - 2;
+    const atStart = list.scrollLeft <= 2;
+    if (direction > 0 && atEnd) list.scrollTo({ left: 0, behavior: "smooth" });
+    else if (direction < 0 && atStart) list.scrollTo({ left: list.scrollWidth, behavior: "smooth" });
+    else list.scrollBy({ left: direction * cardWidth * perPage, behavior: "smooth" });
+  };
+  prev.addEventListener("click", () => move(-1));
+  next.addEventListener("click", () => move(1));
+  const update = () => wrap.classList.toggle("rn-slider--static", list.scrollWidth <= list.clientWidth + 2);
+  update();
+  window.addEventListener("resize", update);
+  window.addEventListener("load", update);
+}
+
+function rnCommonInit() {
+  rnRenderNavMakers();
+  rnRenderNavCategoryList();
+  rnRenderNavCategories();
+  rnInitHotwords();
+  rnInitHeaderSearch();
+  rnInitMobileHeader();
+  rnInitDrawer();
+  rnInitCalendars();
+  rnInitAnniversary();
+  rnInitBottomNav();
+  rnInitCheckedSlider();
+  document.body.classList.add("rn-js-ready");
+}
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", rnCommonInit);
+else rnCommonInit();
+$('.instock').removeClass('off').addClass('on');
+
+function MakeShop_afterItemOptionChange(data) {
+    if (data.isSoldout) {
+        $('.instock').removeClass('on').addClass('off');
+        $('.outstock').removeClass('off').addClass('on');
+    } else {
+        $('.instock').removeClass('off').addClass('on');
+        $('.outstock').removeClass('on').addClass('off');
+    }
+    showOptionImage(data.imageL);
+}
+
+function MakeShop_afterFavoriteEntry(data) {
+    if (!data.result) {
+        data.method.modal(data.error.message);
+        return false;
+    }
+    $('a[href="' + data.source + '"]').addClass('hide').siblings('.favorite-on').removeClass('hide');
+    return false;
+}
+
+function MakeShop_afterFavoriteRemove(data) {
+    if (!data.result) {
+        data.method.modal(data.error.message);
+        return false;
+    }
+    $('a[href="' + data.source + '"]').addClass('hide').siblings('.favorite-off').removeClass('hide');
+    return false;
+}
+
+function MakeShop_afterCartEntry(data) {
+    if (data.result) {
+        $('.cart-badge').text(data.totalQuantity).show();
+        $('.modal-area').fadeIn();
+    } else {
+        data.method.modal(data.error.message);
+    }
+    return false;
+}
+
+function showOptionImage(url) {
+    if (url == '') { return; }
+    $('div.item-image ul.choice-btn img[src="' + url + '"]').trigger('click');
+}
+
+function initOptionImage(currentOption1) {
+    $('.option-image-option1 img').removeClass('buy');
+    currentOption1.find('img').addClass('buy');
+    $('.option-image-option2-item').hide().removeClass('buy');
+    var option1Name = currentOption1.attr('data-option-image-name1');
+    $('.option-image-option2-item[data-option-image-name1="' + option1Name + '"]').show();
+    $('.option-image-checkout-button').show();
+    $('.option-image-restock-button').hide();
+}
+
+function MakeShop_afterItemOptionInformation(data) {
+    const $img = $('<img>', { src: '/view/images/common/noimage.png', alt: '', class: 'item-image' });
+    $('.main-image').remove();
+    if (!data.optionRelatedImageList.length) {
+        $('div.item-image').prepend('<div class="main-image clearfix"></div>');
+        $('.main-image').append($img);
+    } else {
+        $('div.main-image').remove();
+    }
+    for (var i = $('.gallery').slick('getSlick').slideCount - 1; 0 <= i; i--) {
+        $('.gallery').slick('slickRemove', i);
+    }
+    for (var i = $('.choice-btn').slick('getSlick').slideCount - 1; 0 <= i; i--) {
+        $('.choice-btn').slick('slickRemove', i);
+    }
+    for (const image of data.optionRelatedImageList) {
+        $('.gallery').slick('slickAdd', '<li><img src="' + image.imageL + '" class="item-image" alt=""></li>');
+        $('.choice-btn').slick('slickAdd', '<li><img src="' + image.imageL + '" class="item-image" alt=""></li>');
+    }
+}
+
+$(function() {
+    $('.gallery').slick({
+        infinite: true,
+        prevArrow: '<div class="slick-prev"></div>',
+        nextArrow: '<div class="slick-next"></div>'
+    });
+
+    $('.choice-btn').slick({
+        infinite: true,
+        slidesToShow: 100,
+        focusOnSelect: true,
+        asNavFor: '.gallery'
+    });
+
+    $('.gallery').on('beforeChange', function(event, slick, currentSlide, nextSlide) {
+        $('.choice-btn .slick-slide').removeClass('slick-current').eq(nextSlide).addClass('slick-current');
+    });
+    
+    $('.modal-close, .modal-bg').on('click', function() {
+        $('.modal-area').fadeOut();
+    });
+
+    $('img.option-image').on('click', function() {
+        showOptionImage($(this).attr('data-option-image'));
+    });
+
+    $('.option-image-option1 a').on('click', function() {
+        initOptionImage($(this));
+    });
+    
+    $('.option-image-option2-item').on('click', function() {
+        $('.option-image-option2-item').removeClass('buy');
+        if ($(this).hasClass('option-image-soldout')) {
+            var restockButton = $(this).find('.option-image-restock-btn');
+            if (restockButton.length != 0) {
+                $(this).addClass('buy');
+                $('.option-image-checkout-button').hide();
+                $('.option-image-restock-button').show();
+            }
+        } else {
+            $(this).addClass('buy');
+            $('.option-image-checkout-button').show();
+            $('.option-image-restock-button').hide();
+        }
+    });
+    
+    $('a[href="#option-image-checkout"]').on('click', function(){
+        var cartButtonSelector = $(this).hasClass('subscription') ? '.option-image-subscription-btn' : '.option-image-btn';
+        var cartButton = $('.option-image-option2-item.buy').find(cartButtonSelector);
+        if (cartButton.length == 0) { alert('オプションを選択してください'); return false; }
+        cartButton[0].click();
+        return false;
+    });
+    
+    var optionImageOption1List = $('.option-image-option1 a');
+    if (optionImageOption1List.length != 0) { initOptionImage(optionImageOption1List.eq(0)); }
+
+    if ($('table.sku').length) {
+        $('.makeshop-option-wrap:has(.makeshop-option-select)').hide();
+    }
+    
+    const lightbox = GLightbox({ loop: true, touchNavigation: true, draggable: true });
+    if (typeof slider !== 'undefined') {
+        slider.on('observerUpdate', function() { lightbox.reload(); });
+        slider.on('slideChangeTransitionEnd', function() { lightbox.reload(); });
+    }
+
+    // --- custom select 統合最終版（小数点対応・フリーズ防止・画像判定あり） ---
+
+    function refreshTriggerBars() {
+        var triggers = document.querySelectorAll('.ms-cs-trigger-bar');
+        for (var i = 0; i < triggers.length; i++) {
+            var t = triggers[i];
+            var id = t.getAttribute('data-target-id');
+            var wrap = document.querySelector('.makeshop-custom-select-wrap[data-custom-select-id="' + id + '"]');
+            if (wrap) {
+                var isMet = wrap.getAttribute('data-condition-met') === '1';
+                t.style.setProperty('display', isMet ? 'flex' : 'none', 'important');
+            }
+        }
+    }
+
+    setTimeout(function() {
+        $('.ms-cs-trigger-bar').remove();
+        if (!$('.ms-cs-modal-content').length) {
+            $('body').append('<div class="ms-cs-modal-overlay"></div><div class="ms-cs-modal-content"><div class="ms-cs-modal-header"><span class="ms-cs-modal-title"></span><span class="ms-cs-modal-close">×</span></div><div class="ms-cs-modal-body"></div></div>');
+        }
+
+        $('.makeshop-custom-select-wrap').each(function() {
+            var $wrap = $(this);
+            var customSelectId = $wrap.data('custom-select-id');
+            var $labelEl = $wrap.find('.makeshop-option-label');
+            var formattedLabel = ($labelEl.text() || "").replace(/（必須）/g, '<span class="ms-cs-required">（必須）</span>');
+            $labelEl.html(formattedLabel);
+
+            if ($wrap.hasClass('makeshop-custom-select-image-button')) {
+                var $selectedBtn = $wrap.find('.selected');
+                var isSelected = $selectedBtn.length > 0;
+                var selectedText = isSelected ? $selectedBtn.text().trim() : '選択してください';
+                var selectedImgSrc = isSelected ? $selectedBtn.find('.makeshop-custom-select-image').attr('src') : '';
+                var imgHtml = selectedImgSrc ? `<div class="ms-cs-selected-image-wrap"><img src="${selectedImgSrc}"></div>` : `<div class="ms-cs-selected-image-wrap" style="display:none"></div>`;
+
+                var $trigger = $(`
+                    <div class="ms-cs-trigger-bar" data-target-id="${customSelectId}">
+                        <span class="ms-cs-label">${formattedLabel}</span>
+                        <span class="ms-cs-current-value" style="color: ${isSelected ? '#000' : '#888'}">
+                            ${imgHtml}
+                            <span class="ms-cs-value-text">${selectedText}</span>
+                        </span>
+                        <span class="ms-cs-arrow">＞</span>
+                    </div>
+                `);
+                $wrap.before($trigger);
+
+                $trigger.on('click', function(e) {
+                    e.preventDefault();
+                    var scrollY = $(window).scrollTop();
+                    $('body').addClass('ms-modal-open').css({'position': 'fixed', 'top': -scrollY + 'px', 'width': '100%'});
+                    $('.ms-cs-modal-title').html(formattedLabel);
+                    $wrap.after('<div class="ms-cs-placeholder" data-target-id="' + customSelectId + '"></div>');
+                    $('.ms-cs-modal-body').empty().append($wrap.show());
+                    $('.ms-cs-modal-overlay').show();
+                    $('.ms-cs-modal-content').css({'display': 'flex', 'position': 'fixed', 'top': '50%', 'left': '50%', 'transform': 'translate(-50%, -50%)', 'margin': '0'}).hide().fadeIn(150);
+                });
+            } else {
+                $wrap.show();
+                if ($wrap.hasClass('makeshop-custom-select-text')) {
+                    var $input = $wrap.find('.makeshop-custom-select-text');
+                    $wrap.find('.ms-cs-stepper-btn').remove();
+                    var $minus = $('<div class="ms-cs-stepper-btn ms-minus">－</div>');
+                    var $plus = $('<div class="ms-cs-stepper-btn ms-plus">＋</div>');
+                    $input.before($minus).after($plus);
+                    
+                    var step = parseFloat($input.attr('step')) || 1;
+                    var updateVal = function(nv) {
+                        var stepStr = step.toString();
+                        var precision = stepStr.indexOf('.') !== -1 ? stepStr.split('.')[1].length : 0;
+                        var fixedVal = parseFloat(nv).toFixed(precision);
+                        $input.val(fixedVal);
+                        $input[0].dispatchEvent(new Event('change', { bubbles: true }));
+                    };
+                    $minus.on('click', function() {
+                        var v = parseFloat($input.val()) || 0;
+                        var min = parseFloat($input.attr('min')) || 0;
+                        if (v > min) updateVal(v - step);
+                    });
+                    $plus.on('click', function() {
+                        var v = parseFloat($input.val()) || 0;
+                        var max = parseFloat($input.attr('max')) || 9999;
+                        if (v < max) updateVal(v + step);
+                    });
+                }
+            }
+        });
+
+        refreshTriggerBars();
+
+        var observeTarget = document.querySelector('.item-info') || document.body;
+        new MutationObserver(function(mutations) {
+            var shouldUpdate = mutations.some(function(m) {
+                return !$(m.target).closest('.ms-cs-trigger-bar').length;
+            });
+            if (shouldUpdate) refreshTriggerBars();
+        }).observe(observeTarget, {
+            attributes: true,
+            subtree: true,
+            attributeFilter: ['data-condition-met', 'class', 'style']
+        });
+
+    }, 500);
+
+    function closeCustomModal() {
+        var $content = $('.ms-cs-modal-body .makeshop-custom-select-wrap');
+        if ($content.length) {
+            var targetId = $content.data('custom-select-id');
+            $(`.ms-cs-placeholder[data-target-id="${targetId}"]`).replaceWith($content.hide());
+        }
+        var scrollY = Math.abs(parseInt($('body').css('top') || '0'));
+        $('body').removeClass('ms-modal-open').css({'position': '', 'top': '', 'width': ''});
+        $(window).scrollTop(scrollY);
+        $('.ms-cs-modal-overlay, .ms-cs-modal-content').fadeOut(150);
+        setTimeout(refreshTriggerBars, 100);
+    }
+
+    $(document).on('click', '.ms-cs-modal-close, .ms-cs-modal-overlay', closeCustomModal);
+
+    $(document).on('click', '.makeshop-custom-select-wrap .makeshop-custom-select-button', function() {
+        var $btn = $(this);
+        var $wrap = $btn.closest('.makeshop-custom-select-wrap');
+        $wrap.find('.makeshop-custom-select-button').removeClass('selected');
+        $btn.addClass('selected');
+
+        if ($wrap.parent().hasClass('ms-cs-modal-body')) {
+            var fullName = $btn.text().trim();
+            var imgSrc = $btn.find('.makeshop-custom-select-image').attr('src');
+            var targetId = $wrap.data('custom-select-id');
+            var $triggerValue = $(`.ms-cs-trigger-bar[data-target-id="${targetId}"] .ms-cs-current-value`);
+            $triggerValue.find('.ms-cs-value-text').text(fullName).parent().css('color', '#000');
+            var $imgWrap = $triggerValue.find('.ms-cs-selected-image-wrap');
+            if (imgSrc) { $imgWrap.html(`<img src="${imgSrc}">`).show(); } else { $imgWrap.hide(); }
+            closeCustomModal();
+        }
+    });
+});
+// SKU metafields: collapse to the first row only when there are two or more rows.
+// The button labels come from data-text-more / data-text-less in item.html.
+$(function() {
+    $('.sku-metafields').each(function() {
+        if ($(this).find('.makeshop-item-metafield-item').length > 1) {
+            $(this).addClass('is-collapsible');
+        }
+    });
+});
+$(document).on('click', '.sku-metafields-toggle', function() {
+    var $toggle = $(this);
+    var $wrap = $toggle.closest('.sku-metafields');
+    var isExpanded = !$wrap.hasClass('is-expanded');
+    $wrap.toggleClass('is-expanded', isExpanded);
+    $toggle.attr('aria-expanded', isExpanded ? 'true' : 'false');
+    $toggle.text($toggle.attr(isExpanded ? 'data-text-less' : 'data-text-more'));
+});
+
+
+/* =====================================================================
+   item.js &#8212; 商品詳細ページ用JS。「商品詳細ページのJS」欄の【末尾に追記】してください
+   （common.js を先に反映しておいてください。rnCarData / rnEscape を使います）
+   ・パンくずのカテゴリから、車種の切り替え欄と下位カテゴリ（すべて・外装・内装…）を作る
+   ・「その他の車種を選ぶ」のボトムシート（メーカー → 車種）
+   ・「ご購入の安心について」を、カートボタンの直前に移動
+   ・画面下の固定カートバー（既存のカートボタンを押す）
+   ===================================================================== */
+/* URLの中から、カテゴリIDの候補を全部拾う（/shopbrand/ct193/ 形式でも ?ct=ct193 形式でも対応） */
+function rnItemTokens(url) {
+  const out = [];
+  const text = String(url || "");
+  const path = text.replace(/^[a-z]+:\/\/[^\/]+/i, "").split(/[?#]/)[0];
+  path.split("/").forEach((part) => { if (part) out.push(part); });
+  (text.split("?")[1] || "").split("#")[0].split("&").forEach((pair) => { const v = pair.split("=")[1]; if (v) out.push(v); });
+  return out;
+}
+function rnItemId(url) {
+  const match = String(url || "").match(/\/shopbrand\/([^\/?#]+)/);
+  return match ? match[1] : "";
+}
+function rnItemNorm(text) {
+  return String(text || "").normalize("NFKC").replace(/\s+/g, "").toLowerCase();
+}
+
+/* ----- 車種の切り替え欄：パンくず（リンクのIDと名前）から、メーカー・車種・ジャンルを探す ----- */
+function rnItemFindCar(crumbs) {
+  const byId = {}, byName = [];
+  rnCarData.forEach((maker) => maker.models.forEach((model) => {
+    const entry = { maker, model };
+    byId[rnItemId(model.url)] = entry;
+    Object.keys(model.genres || {}).forEach((name) => { byId[rnItemId(model.genres[name])] = entry; });
+    byName.push(entry);
+  }));
+  /* 1) リンクのIDで探す */
+  const found = [];
+  crumbs.forEach((crumb) => crumb.tokens.forEach((token) => { if (byId[token] && !found.includes(byId[token])) found.push(byId[token]); }));
+  /* 同じ車種が複数のカテゴリ（ct…形式とI…形式など）に入っているときは、ct…形式のカテゴリを優先
+     （例：40系 アルファード ヴェルファイア → ct665） */
+  if (found.length) return found.find((entry) => /^ct\d+$/.test(rnItemId(entry.model.url))) || found[0];
+  /* 2) 名前で探す（カテゴリ名＝車種名）。同じ名前が複数あるときは、パンくずにメーカー名もあるほうを優先 */
+  const names = crumbs.map((crumb) => rnItemNorm(crumb.name));
+  const hits = byName.filter((entry) => names.includes(rnItemNorm(entry.model.name)));
+  if (hits.length) return hits.find((entry) => names.includes(rnItemNorm(entry.maker.maker))) || hits[0];
+  return null;
+}
+function rnItemFindMaker(crumbs) {
+  const names = crumbs.map((crumb) => rnItemNorm(crumb.name));
+  return rnCarData.find((maker) => names.includes(rnItemNorm(maker.maker)) || crumbs.some((crumb) => crumb.tokens.includes(rnItemId(maker.url)))) || null;
+}
+function rnItemInitCar() {
+  const wrap = document.getElementById("rn-item-car");
+  if (!wrap || typeof rnCarData === "undefined") return;
+  const crumbs = [];
+  document.querySelectorAll(".rn-item-crumb .breadcrumb a").forEach((a) => {
+    crumbs.push({ name: a.textContent, tokens: rnItemTokens(a.getAttribute("href") || a.href) });
+  });
+  const car = rnItemFindCar(crumbs);
+  const maker = car ? car.maker : rnItemFindMaker(crumbs);
+  if (car) {
+    const genres = car.model.genres || {};
+    const names = Object.keys(genres);
+    const activeName = names.find((name) => crumbs.some((crumb) => crumb.tokens.includes(rnItemId(genres[name])) || rnItemNorm(crumb.name) === rnItemNorm(name)));
+    const chips = [`<a href="${rnEscape(car.model.url)}">すべて</a>`]
+      .concat(names.map((name) => `<a href="${rnEscape(genres[name])}"${name === activeName ? ' class="is-on"' : ""}>${rnEscape(name)}</a>`));
+    wrap.innerHTML =
+      `<div class="rn-item-car__seg"><a class="rn-item-car__now" href="${rnEscape(car.model.url)}">${rnEscape(car.model.name)}</a>` +
+      `<button type="button" class="rn-item-car__other">その他の車種を選ぶ</button></div>` +
+      `<div class="rn-item-car__chips">${chips.join("")}</div>`;
+  } else {
+    /* 該当する車種が判定できないときは、車種切替ブロックごと非表示にする */
+    wrap.hidden = true;
+    if (window.console && console.info) console.info("[rn-item] パンくずから車種を判定できませんでした", crumbs);
+    return;
+  }
+  wrap.hidden = false;
+  const opener = wrap.querySelector(".rn-item-car__other, .rn-item-car__only");
+  if (opener) opener.addEventListener("click", () => rnItemOpenSheet(maker && !car ? maker : null));
+}
+
+/* ----- ボトムシート（メーカー → 車種） ----- */
+let rnItemSheet = null, rnItemBackdrop = null, rnItemList = null, rnItemFilter = null, rnItemTitle = null, rnItemMaker = null, rnItemLastFocus = null;
+function rnItemRenderSheet() {
+  const query = rnItemFilter.value.trim().toLocaleLowerCase();
+  rnItemList.replaceChildren();
+  const link = (href, label) => {
+    const a = document.createElement("a");
+    a.href = href;
+    a.innerHTML = `${rnEscape(label)} <span aria-hidden="true">&#8250;</span>`;
+    return a;
+  };
+  if (query) { /* 絞り込み入力があるときは、全メーカーの車種から探す */
+    rnItemTitle.textContent = "車種（年式）を選ぶ";
+    rnCarData.forEach((maker) => maker.models.forEach((model) => {
+      if ((maker.maker + " " + model.name).toLocaleLowerCase().includes(query)) rnItemList.append(link(model.url, maker.maker + " " + model.name));
+    }));
+    if (!rnItemList.children.length) {
+      const empty = document.createElement("div");
+      empty.className = "rn-sheet__empty";
+      empty.textContent = "該当する車種がありません";
+      rnItemList.append(empty);
+    }
+    return;
+  }
+  if (!rnItemMaker) {
+    rnItemTitle.textContent = "メーカーを選ぶ";
+    rnCarData.forEach((maker) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.innerHTML = `${rnEscape(maker.maker)} <span aria-hidden="true">&#8250;</span>`;
+      button.addEventListener("click", () => { rnItemMaker = maker; rnItemRenderSheet(); rnItemList.scrollTop = 0; });
+      rnItemList.append(button);
+    });
+    return;
+  }
+  rnItemTitle.textContent = `${rnItemMaker.maker}の車種（年式）を選ぶ`;
+  const back = document.createElement("button");
+  back.type = "button";
+  back.className = "rn-sheet__back";
+  back.textContent = "&#8249; メーカー一覧へ戻る";
+  back.addEventListener("click", () => { rnItemMaker = null; rnItemRenderSheet(); });
+  rnItemList.append(back);
+  rnItemMaker.models.forEach((model) => rnItemList.append(link(model.url, model.name)));
+}
+function rnItemOpenSheet(maker) {
+  if (!rnItemSheet) return;
+  rnItemLastFocus = document.activeElement;
+  rnItemMaker = maker;
+  rnItemFilter.value = "";
+  rnItemRenderSheet();
+  rnItemBackdrop.hidden = false;
+  rnItemSheet.setAttribute("aria-hidden", "false");
+  requestAnimationFrame(() => rnItemSheet.classList.add("is-open"));
+  document.body.style.overflow = "hidden";
+  document.getElementById("rn-sheet-close").focus();
+}
+function rnItemCloseSheet() {
+  rnItemSheet.classList.remove("is-open");
+  rnItemSheet.setAttribute("aria-hidden", "true");
+  rnItemBackdrop.hidden = true;
+  document.body.style.overflow = "";
+  if (rnItemLastFocus && rnItemLastFocus.focus) rnItemLastFocus.focus();
+}
+function rnItemInitSheet() {
+  rnItemSheet = document.getElementById("rn-sheet");
+  rnItemBackdrop = document.getElementById("rn-backdrop");
+  rnItemList = document.getElementById("rn-sheet-list");
+  rnItemFilter = document.getElementById("rn-sheet-filter");
+  rnItemTitle = document.getElementById("rn-sheet-title");
+  if (!(rnItemSheet && rnItemBackdrop && rnItemList && rnItemFilter && rnItemTitle)) { rnItemSheet = null; return; }
+  document.getElementById("rn-sheet-close").addEventListener("click", rnItemCloseSheet);
+  rnItemBackdrop.addEventListener("click", rnItemCloseSheet);
+  rnItemFilter.addEventListener("input", rnItemRenderSheet);
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !rnItemBackdrop.hidden) rnItemCloseSheet(); });
+}
+
+/* ----- 「ご購入の安心について」をカートボタンの直前へ ----- */
+function rnItemMoveAssure() {
+  const assure = document.getElementById("rn-item-assure");
+  if (!assure) return;
+  const targets = Array.from(document.querySelectorAll(".add-cart .modal-open, .add-cart .favorite-wrap, .option-image-checkout-wrap"))
+    .filter((el) => !el.closest("table.sku"));
+  if (targets.length) targets[0].parentNode.insertBefore(assure, targets[0]);
+}
+
+/* ----- 画面下の固定カートバー ----- */
+function rnItemCartButton() {
+  return Array.from(document.querySelectorAll(".add-cart .add-cart-btn, .add-cart .subscription-btn"))
+    .find((button) => !button.classList.contains("sku-btn") && button.offsetParent !== null) || null;
+}
+function rnItemInitBar() {
+  const bar = document.getElementById("rn-item-bar");
+  const button = document.getElementById("rn-item-bar-btn");
+  const priceBox = document.getElementById("rn-item-bar-price");
+  if (!bar || !button || !priceBox) return;
+  /* 価格をバーに反映。オプション（セットなど）を選んで商品ページの価格が変わったときも、自動で追従します */
+  const syncPrice = () => {
+    const priceEl = document.querySelector(".item-price-wrap .sale-price, .item-price-wrap .item-price, .item-price-wrap .product-price-block, .item-price-wrap .subscription-price");
+    if (!priceEl) return;
+    const clone = priceEl.cloneNode(true);
+    clone.querySelectorAll(".item-tax, small").forEach((el) => el.remove());
+    const text = clone.textContent.replace(/\s+/g, "").trim(); /* 「￥3,980」のように、数字が入れ子のspanに入っていても拾う */
+    if (text && text !== priceBox.dataset.rnPrice) {
+      priceBox.dataset.rnPrice = text;
+      priceBox.innerHTML = `${rnEscape(text)}<small>税込</small>`;
+    }
+  };
+  syncPrice();
+  const priceArea = document.querySelector(".rn-item .item-detail");
+  if (priceArea && "MutationObserver" in window) {
+    new MutationObserver(syncPrice).observe(priceArea, { childList: true, subtree: true, characterData: true });
+  }
+  document.addEventListener("change", () => setTimeout(syncPrice, 0), true);
+  const soldOut = document.querySelector(".add-cart .disabled-btn") && !document.querySelector(".add-cart .add-cart-btn, .add-cart .subscription-btn");
+  const restock = document.querySelector(".add-cart .restock-btn");
+  if (soldOut && !restock) { button.textContent = "売り切れ"; button.disabled = true; }
+  else if (restock) button.textContent = "再入荷お知らせ";
+  button.addEventListener("click", () => {
+    const target = rnItemCartButton() || (restock && restock.offsetParent !== null ? restock : null);
+    if (target) { target.click(); return; }
+    /* 選択肢（種類・SKU）を選ぶ必要があるときは、その位置までスクロール */
+    const options = document.querySelector(".item-option, .option-image-wrap, table.sku, .add-cart");
+    if (options) options.scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+  bar.hidden = false;
+}
+
+/* ----- PC：車種欄を、商品名（item-title）の上＝右の商品情報の先頭へ移動（スマホは元の位置） ----- */
+function rnItemPlaceCar() {
+  const wrap = document.getElementById("rn-item-car");
+  const info = document.querySelector(".rn-item .item-detail");
+  if (!wrap || !info || !window.matchMedia) return;
+  const home = { parent: wrap.parentNode, next: wrap.nextSibling };
+  const mq = window.matchMedia("(min-width: 900px)");
+  const place = () => {
+    if (mq.matches) info.insertBefore(wrap, info.firstChild);
+    else home.parent.insertBefore(wrap, home.next);
+  };
+  place();
+  if (mq.addEventListener) mq.addEventListener("change", place); else if (mq.addListener) mq.addListener(place);
+}
+
+/* 商品画像：メイン画像（複数画像）と「追加商品画像」を1つにまとめて、横にスワイプ／矢印で切り替えるギャラリーにする。
+   下のサムネイルと連動（slick は使わず、外部ライブラリ不要）。追加商品画像の説明文は、表示中の画像の下に出します。
+   画像をタップすると拡大表示（GLightbox が読み込まれている場合）。
+   ※ MakeShop標準のJS（上の方にある $('.gallery').slick(...) など）が先に動いても大丈夫なよう、slick の複製スライドは除いて集めます。 */
+function rnItemBuildGallery(box, items) {
+  box.querySelectorAll(".rn-gallery, .rn-gallery__dots, .rn-gallery__desc, .rn-gallery__thumbs").forEach((el) => el.remove());
+  const wrap = document.createElement("div");
+  wrap.className = "rn-gallery";
+  const track = document.createElement("ul");
+  track.className = "rn-gallery__track";
+  const dots = document.createElement("div");
+  dots.className = "rn-gallery__dots";
+  const desc = document.createElement("div");
+  desc.className = "rn-gallery__desc";
+  const thumbList = document.createElement("ul");
+  thumbList.className = "rn-gallery__thumbs"; /* MakeShop標準JSの slick（.choice-btn）に触られないよう、別の名前にしています */
+
+  let index = 0;
+  const thumbEls = [], dotEls = [];
+  items.forEach((it, i) => {
+    const li = document.createElement("li");
+    const a = document.createElement("a");
+    a.href = it.src; a.className = "glightbox"; a.dataset.caption = it.alt;
+    const img = document.createElement("img");
+    img.src = it.src; img.alt = it.alt; img.className = "item-image";
+    if (i > 0) img.loading = "lazy";
+    a.append(img); li.append(a); track.append(li);
+
+    const tli = document.createElement("li");
+    const timg = document.createElement("img");
+    timg.src = it.src; timg.alt = it.alt; timg.loading = "lazy";
+    tli.append(timg); tli.addEventListener("click", () => go(i)); thumbList.append(tli); thumbEls.push(tli);
+
+    const dot = document.createElement("button");
+    dot.type = "button"; dot.setAttribute("aria-label", (i + 1) + "枚目の画像");
+    dot.addEventListener("click", () => go(i)); dots.append(dot); dotEls.push(dot);
+  });
+  const makeArrow = (direction, label) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "rn-gallery__arrow rn-gallery__arrow--" + direction;
+    button.setAttribute("aria-label", label);
+    wrap.append(button);
+    return button;
+  };
+  wrap.prepend(track);
+  const prev = makeArrow("prev", "前の画像");
+  const next = makeArrow("next", "次の画像");
+  const mark = () => {
+    dotEls.forEach((d, i) => d.classList.toggle("is-active", i === index));
+    thumbEls.forEach((t, i) => t.classList.toggle("is-active", i === index));
+    prev.disabled = index <= 0;
+    next.disabled = index >= items.length - 1;
+    desc.innerHTML = items[index].desc;
+    desc.hidden = !items[index].desc;
+  };
+  const go = (i) => {
+    index = Math.max(0, Math.min(items.length - 1, i));
+    track.scrollTo({ left: index * track.clientWidth, behavior: "smooth" });
+    mark();
+  };
+  prev.addEventListener("click", () => go(index - 1));
+  next.addEventListener("click", () => go(index + 1));
+  let raf = 0;
+  track.addEventListener("scroll", () => {
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => {
+      const i = Math.round(track.scrollLeft / (track.clientWidth || 1));
+      if (i !== index) { index = i; mark(); }
+    });
+  }, { passive: true });
+  if (!box.dataset.rnResize) {
+    box.dataset.rnResize = "1";
+    window.addEventListener("resize", () => { const t = box.querySelector(".rn-gallery__track"); if (t) t.scrollLeft = 0; });
+  }
+
+  box.prepend(wrap);
+  if (items.length > 1) { wrap.after(dots); dots.after(desc); desc.after(thumbList); }
+  else { wrap.classList.add("rn-gallery--single"); wrap.after(desc); }
+  mark();
+  if (window.GLightbox) { if (window.rnGlightbox && window.rnGlightbox.destroy) window.rnGlightbox.destroy(); window.rnGlightbox = GLightbox({ selector: ".glightbox", loop: true }); }
+}
+function rnItemInitGallery() {
+  const box = document.querySelector(".rn-item .detail > .item-image");
+  if (!box || box.dataset.rnGallery) return;
+  box.dataset.rnGallery = "1";
+  const collect = (nodes, fn) => nodes.forEach(fn);
+  const toItem = (img, desc) => (img && img.getAttribute("src")) ? { src: img.getAttribute("src"), alt: img.getAttribute("alt") || "", desc: desc || "" } : null;
+  const base = [], add = [];
+  const galleryImgs = Array.from(box.querySelectorAll(".gallery li img")).filter((img) => !img.closest(".slick-cloned"));
+  if (galleryImgs.length) collect(galleryImgs, (img) => { const t = toItem(img); if (t) base.push(t); });
+  else { const t = toItem(box.querySelector(".main-image img")); if (t) base.push(t); }
+  box.querySelectorAll(".add-image-list").forEach((el) => {
+    const d = el.querySelector(".add-description");
+    const t = toItem(el.querySelector("img"), d ? d.innerHTML.trim() : "");
+    if (t) add.push(t);
+  });
+  if (!base.length && !add.length) return;
+  box.querySelectorAll(".gallery, .choice-btn, .main-image, .add-image-section").forEach((el) => el.remove());
+  box._rnAdd = add;
+  rnItemBuildGallery(box, base.concat(add));
+}
+
+/* オプションの画像が選ばれたとき、同じ画像のサムネイルを選んだことにする（標準の処理は .choice-btn 前提のため置き換え） */
+function showOptionImage(url) {
+  if (!url) return;
+  const img = Array.from(document.querySelectorAll(".rn-item .rn-gallery__thumbs img")).find((el) => el.getAttribute("src") === url);
+  if (img) img.click();
+}
+
+/* オプション（種類）の画像に切り替わったとき：MakeShop標準の処理は slick 前提のため、このギャラリー用に置き換え。
+   オプションに画像があればそれ＋追加商品画像、なければ「画像なし」＋追加商品画像 を表示します。 */
+function MakeShop_afterItemOptionInformation(data) {
+  const box = document.querySelector(".rn-item .detail > .item-image");
+  if (!box || !box.dataset.rnGallery) return;
+  const list = (data && data.optionRelatedImageList) || [];
+  const base = list.length
+    ? list.map((image) => ({ src: image.imageL, alt: "", desc: "" }))
+    : [{ src: "/view/images/common/noimage.png", alt: "", desc: "" }];
+  rnItemBuildGallery(box, base.concat(box._rnAdd || []));
+}
+
+function rnItemInit() {
+  if (!document.querySelector(".rn-item")) return;
+  document.body.classList.add("rn-item-page");
+  if (typeof rnCarData !== "undefined") { rnItemInitCar(); rnItemInitSheet(); }
+  rnItemPlaceCar();
+  rnItemMoveAssure();
+  rnItemInitBar();
+  rnItemInitGallery();
+}
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", rnItemInit);
+else rnItemInit();

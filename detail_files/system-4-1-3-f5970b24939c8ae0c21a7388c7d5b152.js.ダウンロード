@@ -1,0 +1,2310 @@
+var $jQueryMakeShop = $.noConflict(true);
+(function($) {
+$(function() {
+    initCommonLogin();
+    initCommonCart();
+    initCommonOrderForm();
+    initCommonFavorite();
+    initCommonSearchForm();
+    initCommonContactForm();
+    initCommonSlideshow();
+});
+
+// Deletion Candidate
+function initCommonLogin()
+{
+    var loginUrlPrefix = '#makeshop-common-login-url:';
+    $('[href^="' + loginUrlPrefix + '"]').on('click', function() {
+        var key = $(this).attr('href').replace(loginUrlPrefix, '');
+        switch (key) {
+            case 'login':    location.replace('/view/member/login'); break;
+            case 'mypage':   location.replace('/view/member/mypage'); break;
+            case 'confirm':  location.replace('/view/member/order-history'); break;
+            case 'reserve':  location.replace('/view/member/point'); break;
+            case 'favorite': location.replace('/view/member/favorite'); break;
+            case 'member':   location.replace('/view/member/member-edit'); break;
+            default:         break;
+        }
+        
+        return false;
+    });
+}
+
+function initCommonCart()
+{
+    var pageData = $('#makeshop-page-common-cart-data');
+    var cartUrl = pageData.attr('data-cart-url');
+    var entryUrlPrefix = pageData.attr('data-cart-entry-url-prefix');
+    var removeUrlPrefix = pageData.attr('data-cart-remove-url-prefix');
+    var quantityUrlPrefix = pageData.attr('data-cart-quantity-url-prefix');
+    var quantityIdPrefix = pageData.attr('data-id-quantity-prefix');
+
+    $('[href^="' + entryUrlPrefix + '"]').on('click', function() {
+        var source = $(this).attr('href');
+        var index = $('[href="' + source + '"]').index(this);
+        var itemCode = source.replace(entryUrlPrefix, '');
+        
+        $.ajax({
+            url: '/api/cart/',
+            type: 'POST',
+            data: JSON.stringify({
+                'action': 'add',
+                'source': source,
+                'element_index': index,
+                'item_code': itemCode,
+                'option_list': [],
+                'quantity': 1,
+                'is_subscription': false,
+                'name_print' : []
+            }),
+            contentType: 'application/json',
+            dataType: 'json'
+        }).done(function(data) {
+            if (data.result && data.conversion_list) {
+                insertConversionHtml(data.conversion_list);
+            }
+            if (data.result && data.ga4.event) {
+                makeshop_ga_gtag('event', data.ga4.event, data.ga4.parameters);
+            }
+
+            if (typeof MakeShop_afterListCartEntry === 'function') {
+                var hookData = {
+                    result: data.result,
+                    source: data.source,
+                    elementIndex: data.element_index,
+                    systemCode: data.item_code,
+                    totalQuantity: data.total_quantity,
+                    error: data.error,
+                    method: {
+                        modal: openModalMessage
+                    }
+                };
+                if (MakeShop_afterListCartEntry(hookData) === false) {
+                    return;
+                }
+            }
+            
+            if (!data.result) {
+                openModalMessage(data.error.message);
+                return;
+            }
+
+            location.href = cartUrl;
+        });
+        
+        return false;
+    });
+
+    $('[href^="' + removeUrlPrefix + '"]').on('click', function() {
+        var source = $(this).attr('href');
+        var index = $('[href="' + source + '"]').index(this);
+        var key = source.replace(removeUrlPrefix, '');
+        var item = key.split('-');
+        var customSelectBasketId = item.length > 5 ? parseInt(item[5], 10) : 0;
+        
+        $.ajax({
+            url: '/api/cart/',
+            type: 'POST',
+            data: JSON.stringify({
+                'action': 'remove',
+                'source': source,
+                'element_index': index,
+                'item_code': item[0],
+                'option1': item[1],
+                'option2': item[2],
+                'option_group': item[3],
+                'name_print_number': item[4],
+                'custom_select_basket_id': customSelectBasketId
+            }),
+            contentType: 'application/json',
+            dataType: 'json'
+        }).done(function(data) {
+            if (typeof MakeShop_afterCartRemove === 'function') {
+                var hookData = {
+                    result: data.result,
+                    source: data.source,
+                    elementIndex: data.element_index,
+                    systemCode: data.item_code,
+                    totalQuantity: data.total_quantity,
+                    error: data.error,
+                    method: {
+                        modal: openModalMessage
+                    }
+                };
+                if (MakeShop_afterCartRemove(hookData) === false) {
+                    return;
+                }
+            }
+            
+            if (!data.result) {
+                openModalMessage(data.error.message);
+                return;
+            }
+            location.href = cartUrl;
+        });
+        
+        return false;
+    });
+
+    $('[href^="' + quantityUrlPrefix + '"]').on('click', function() {
+    	var source = $(this).attr('href');
+        var index = $('[href="' + source + '"]').index(this);
+        var key = source.replace(quantityUrlPrefix, '');
+        var item = key.split('-');
+        var customSelectBasketId = item.length > 5 ? parseInt(item[5], 10) : 0;
+
+        var quantity = getFormValue(quantityIdPrefix + key, index);
+        
+        $.ajax({
+            url: '/api/cart/',
+            type: 'POST',
+            data: JSON.stringify({
+                'action': 'quantity',
+                'source': source,
+                'element_index': index,
+                'item_code': item[0],
+                'option1': item[1],
+                'option2': item[2],
+                'option_group': item[3],
+                'name_print_number': item[4],
+                'quantity': quantity,
+                'custom_select_basket_id': customSelectBasketId
+            }),
+            contentType: 'application/json',
+            dataType: 'json'
+        }).done(function(data) {
+            if (typeof MakeShop_afterCartQuantity === 'function') {
+                var hookData = {
+                    result: data.result,
+                    source: data.source,
+                    elementIndex: data.element_index,
+                    systemCode: data.item_code,
+                    totalQuantity: data.total_quantity,
+                    error: data.error,
+                    method: {
+                        modal: openModalMessage
+                    }
+                };
+                if (MakeShop_afterCartQuantity(hookData) === false) {
+                    return;
+                }
+            }
+            
+            if (!data.result) {
+                openModalMessage(data.error.message);
+                return;
+            }
+            location.href = cartUrl;
+        });
+        
+        return false;
+    });
+}
+
+function initCommonOrderForm()
+{
+    var pageData = $('#makeshop-page-common-order-data');
+    var orderUrl = pageData.attr('data-order-url');
+
+    $('[href="' + orderUrl + '"]').on('click', function() {
+        $.ajax({
+            url: '/api/cart/',
+            type: 'POST',
+            data: JSON.stringify({
+                'service_type': 'makeshop',
+                'action': 'order'
+            }),
+            contentType: 'application/json',
+            dataType: 'json'
+        }).done(function(data) {
+            if (!data.result) {
+                openModalMessage(data.error.message);
+                return;
+            }
+
+            if (data.action === 'login') {
+                var opt = '&ssl_tempid=' + $('#makeshop-form-common-order input[name=ssl_tempid]').val();
+                ssl_login(data.login_type, opt);
+                return;
+            }
+            
+            $('#makeshop-form-common-order').attr('action', data.order_url);
+
+            $('#makeshop-form-common-order').trigger('submit');
+        });
+        
+        return false;
+    });
+}
+
+function initCommonFavorite()
+{
+    var pageData = $('#makeshop-page-common-favorite-data');
+    var entryUrlPrefix = pageData.attr('data-favorite-entry-url-prefix');
+    var removeUrlPrefix = pageData.attr('data-favorite-remove-url-prefix');
+
+    $('[href^="' + entryUrlPrefix + '"]').on('click', function() {
+    	var source = $(this).attr('href');
+        var index = $('[href="' + source + '"]').index(this);
+        var itemCode = source.replace(entryUrlPrefix, '');
+        
+        $.ajax({
+            url: '/api/favorite/',
+            type: 'POST',
+            data: JSON.stringify({
+                'action': 'add',
+                'source': source,
+                'element_index': index,
+                'item_code': itemCode
+            }),
+            contentType: 'application/json',
+            dataType: 'json'
+        }).done(function(data) {
+            if (typeof MakeShop_afterListFavoriteEntry === 'function') {
+                var hookData = {
+                    result: data.result,
+                    source: data.source,
+                    elementIndex: data.element_index,
+                    systemCode: data.item_code,
+                    error: data.error,
+                    method: {
+                        modal: openModalMessage
+                    }
+                };
+                if (MakeShop_afterListFavoriteEntry(hookData) === false) {
+                    return;
+                }
+            }
+        	
+            if (!data.result) {
+                openModalMessage(data.error.message);
+                return;
+            }
+
+            openModalMessage(data.message);
+        });
+        
+        return false;
+    });
+
+    $('[href^="' + removeUrlPrefix + '"]').on('click', function() {
+    	var source = $(this).attr('href');
+        var index = $('[href="' + source + '"]').index(this);
+        var itemCode = source.replace(removeUrlPrefix, '');
+        
+        $.ajax({
+            url: '/api/favorite/',
+            type: 'POST',
+            data: JSON.stringify({
+                'action': 'remove',
+                'source': source,
+                'element_index': index,
+                'item_code': itemCode
+            }),
+            contentType: 'application/json',
+            dataType: 'json'
+        }).done(function(data) {
+            if (typeof MakeShop_afterListFavoriteRemove === 'function') {
+                var hookData = {
+                    result: data.result,
+                    source: data.source,
+                    elementIndex: data.element_index,
+                    systemCode: data.item_code,
+                    error: data.error,
+                    method: {
+                        modal: openModalMessage
+                    }
+                };
+                if (MakeShop_afterListFavoriteRemove(hookData) === false) {
+                    return;
+                }
+            }
+        	
+            if (!data.result) {
+                openModalMessage(data.error.message);
+                return;
+            }
+
+            openModalMessage(data.message);
+        });
+        
+        return false;
+    });
+}
+
+function initCommonSearchForm()
+{
+    var pageData = $('#makeshop-page-common-search-data');
+    var searchUrl = pageData.attr('data-search-url');
+    var keywordId = pageData.attr('data-id-keyword');
+    var nameId = pageData.attr('data-id-name');
+    var priceLowId = pageData.attr('data-id-price-low');
+    var priceHighId = pageData.attr('data-id-price-high');
+    var categoryId = pageData.attr('data-id-category');
+    var originalCodeId = pageData.attr('data-id-original-code');
+    
+    $('[href="' + searchUrl + '"]').on('click', function() {
+        var index = $('[href="' + searchUrl + '"]').index(this);
+        var count = $('[href="' + searchUrl + '"]').length;
+
+        var keyword = getFormValue(keywordId, count === $('[data-id="' + keywordId + '"]').length ? index : 0);
+        var name = getFormValue(nameId, count === $('[data-id="' + nameId + '"]').length ? index : 0);
+        var priceLow = getFormValue(priceLowId, count === $('[data-id="' + priceLowId + '"]').length ? index : 0);
+        var priceHigh = getFormValue(priceHighId, count === $('[data-id="' + priceHighId + '"]').length ? index : 0);
+        var category = getFormValue(categoryId, count === $('[data-id="' + categoryId + '"]').length ? index : 0);
+        var originalCode = getFormValue(originalCodeId, count === $('[data-id="' + originalCodeId + '"]').length ? index : 0);
+        
+        $.ajax({
+            url: '/shop/shopsearch_url.html',
+            type: 'POST',
+            data: JSON.stringify({
+                'keyword': keyword,
+                'name': name,
+                'price_low': priceLow,
+                'price_high': priceHigh,
+                'category': category,
+                'original_code': originalCode
+            }),
+            contentType: 'application/json',
+            dataType: 'json'
+        }).done(function(data) {
+            if (!data.result) {
+                openModalMessage(data.error.message);
+                return;
+            }
+            location.href = data.url;
+        });
+
+        return false;
+    });
+}
+
+function initCommonContactForm()
+{
+    var pageData = $('#makeshop-page-common-contact-data');
+    var contactUrl = pageData.attr('data-contact-url');
+    
+    $('[href="' + contactUrl + '"]').on('click', function() {
+        $('#makeshop-form-common-contact').trigger('submit');
+        return false;
+    });
+}
+
+function initCommonSlideshow()
+{
+    var pageData = $('#makeshop-page-common-slideshow-data');
+    
+    if (pageData.attr('data-enabled') !== 'Y') {
+        return;
+    }
+
+    $('#M_slider .M_sliderFirstImage').remove();
+    $('#M_slider li').show();
+    $('#M_slider').bxSlider({
+        pause: pageData.attr('data-pause'),
+        speed: pageData.attr('data-speed'),
+        controls: pageData.attr('data-controls') === 'Y',
+        captions: pageData.attr('data-captions') === 'Y',
+        mode: pageData.attr('data-mode'),
+        auto: true
+    });
+}
+
+function openModalMessage(message, callback)
+{
+    $('[data-remodal-id=makeshop-common-modal] .error-text').html(message);
+    var modal = $('[data-remodal-id=makeshop-common-modal]').remodal({
+        hashTracking: false,
+        closeOnOutsideClick: false,
+        modifier: 'makeshop-modal'
+    });
+    if (callback !== undefined) {
+        $(document).on('closed', '.makeshop-modal .remodal', function (e) {
+        	callback();
+        });
+    }
+    modal.open();
+}
+window.openAmazonBuyNowModalMessage = function(message, callback) {
+    $('[data-remodal-id=makeshop-common-modal] .error-text').html(message);
+    var modal = $('[data-remodal-id=makeshop-common-modal]').remodal({
+        hashTracking: false,
+        closeOnOutsideClick: false,
+        modifier: 'makeshop-modal'
+    });
+    
+    if (callback !== undefined) {
+        // 名前空間化されたイベントを使用して、既存のハンドラを解除してから登録
+        $(document).off('closed.amazonBuyNow', '.makeshop-modal .remodal');
+        $(document).on('closed.amazonBuyNow', '.makeshop-modal .remodal', function (e) {
+            callback();
+            // 実行後にハンドラを解除（メモリリーク防止）
+            $(document).off('closed.amazonBuyNow', '.makeshop-modal .remodal');
+        });
+    }
+    
+    modal.open();
+};
+
+function getFormValue(dataId, index)
+{
+    var result = $('[data-id="' + dataId + '"]').eq(index).val();
+    return (result === undefined) ? '' : result;
+}
+
+function setFormValue(dataId, index, value)
+{
+    $('[data-id="' + dataId + '"]').eq(index).val(value);
+}
+
+function insertConversionHtml(conversionList)
+{
+    for (const conversion of conversionList) {
+        const div = $('<div>').css('display', 'none');
+
+        if (conversion.position === 'head') {
+            $('head').append(div);
+        } else if (conversion.position === 'body_top') {
+            $('body').prepend(div);
+        } else if (conversion.position === 'body_bottom') {
+            $('body').append(div);
+        }
+
+        div.html(conversion.html);
+    }
+}
+
+// カスタムセレクトの現在の値を取得（グローバル関数）
+function getCustomSelectValues() {
+    var values = {};
+    $('.makeshop-custom-select-wrap:visible').each(function() {
+        var $wrap = $(this);
+        var customSelectId = $wrap.attr('data-custom-select-id');
+        var inputType = parseInt($wrap.attr('data-input-type'), 10);
+        var value = null;
+        
+        switch (inputType) {
+            case 0: // dropdown
+                value = $wrap.find('select.makeshop-custom-select').val() || '0';
+                if (value !== '0') {
+                    values[customSelectId] = value;
+                }
+                break;
+            case 1: // button
+                var $selected = $wrap.find('button.makeshop-custom-select-button.selected');
+                if ($selected.length) {
+                    value = $selected.attr('data-value') || '0';
+                    if (value !== '0') {
+                        values[customSelectId] = value;
+                    }
+                }
+                break;
+            case 2: // image button
+                var $selectedImage = $wrap.find('button.makeshop-custom-select-image-button.selected');
+                if ($selectedImage.length) {
+                    value = $selectedImage.attr('data-value') || '0';
+                    if (value !== '0') {
+                        values[customSelectId] = value;
+                    }
+                }
+                break;
+            case 3: // radio
+                var $checked = $wrap.find('input.makeshop-custom-select-radio:checked');
+                if ($checked.length) {
+                    value = $checked.val() || '0';
+                    if (value !== '0') {
+                        values[customSelectId] = value;
+                    }
+                }
+                break;
+            case 4: // text
+                var $text = $wrap.find('input.makeshop-custom-select-text');
+                if ($text.length) {
+                    var rawValue = $text.val();
+                    var minValue = parseFloat($text.attr('min'));
+                    var maxValue = parseFloat($text.attr('max'));
+                    // 条件表示の判定では、入力中の値を使う（step一致は要求しない）
+                    // stepは購入可否・価格計算側でのみ考慮する
+                    var parsedValue = parseFloat(rawValue);
+                    if (rawValue !== '' && rawValue !== null && rawValue !== undefined && !isNaN(parsedValue)) {
+                        value = parsedValue;
+                        var isUnderMin = !isNaN(minValue) && value < minValue;
+                        var isOverMax = !isNaN(maxValue) && value > maxValue;
+                        if (!isUnderMin && !isOverMax) {
+                            values[customSelectId] = value;
+                        }
+                    }
+                }
+                break;
+        }
+    });
+    return values;
+}
+
+// 数値入力が購入可能な値か（min?max内かつstepに合致）を判定
+function isPurchasableNumericValue(value, minVal, maxVal, stepVal) {
+    if (value === '' || value === null || value === undefined || isNaN(parseFloat(value))) {
+        return false;
+    }
+    var v = parseFloat(value);
+    var min = isNaN(minVal) ? 0 : parseFloat(minVal);
+    var max = isNaN(maxVal) ? Infinity : parseFloat(maxVal);
+    var step = isNaN(stepVal) || stepVal <= 0 ? 1 : parseFloat(stepVal);
+    if (v < min || v > max) {
+        return false;
+    }
+    var vInt = Math.round(v * 100);
+    var minInt = Math.round(min * 100);
+    var stepInt = Math.round(step * 100);
+    if (stepInt <= 0) {
+        return true;
+    }
+    return Math.abs((vInt - minInt) % stepInt) === 0;
+}
+
+function getNumericInputPurchasableValue($numInput) {
+    var raw = $numInput.val();
+    var min = parseFloat($numInput.attr('min'));
+    var max = parseFloat($numInput.attr('max'));
+    var step = parseFloat($numInput.attr('step'));
+    return isPurchasableNumericValue(raw, min, max, step) ? (parseFloat(raw) || 0) : 0;
+}
+
+// 数値を3桁区切りの文字列にフォーマット（グローバル関数）
+function numberFormat(num) {
+    var n = parseFloat(num);
+    if (typeof n !== 'number' || isNaN(n)) {
+        return '0';
+    }
+    return n.toString().replace(/(\d)(?=(\d{3})+$)/g, '$1,');
+}
+
+var OPTION_DATA_KEY_BASE_PRICE_PREFIX = 'basePrice-';
+var OPTION_DATA_KEY_REPEAT_DISCOUNT_PREFIX = 'isRepeatDiscount-';
+
+function applyTaxToExcludedPrice(excludedAmount, taxRate, taxType) {
+    if (!taxRate || taxRate <= 0) {
+        return excludedAmount;
+    }
+    var r = taxRate / 100;
+    var tax;
+    switch (taxType) {
+        case 'floor':
+            tax = Math.floor(excludedAmount * r);
+            break;
+        case 'ceil':
+            tax = Math.ceil(excludedAmount * r);
+            break;
+        default:
+            tax = Math.round(excludedAmount * r);
+            break;
+    }
+    return excludedAmount + tax;
+}
+
+function getItemOptionIsExcludingTaxCalc() {
+    var $opt = $('#makeshop-page-item-option-data');
+    if (!$opt.length) {
+        return false;
+    }
+    // 外税（tax を別立て計算するか）
+    var flag = ($opt.attr('data-is-excluding-tax-calc') || '');
+    return flag === 'Y';
+}
+
+// カスタムセレクト数値入力の横に出す金額（外税ショップは税抜表示、それ以外は税込）
+function formatCustomSelectNumericAddonForDisplay(excludedAmount, taxRate, taxType) {
+    if (getItemOptionIsExcludingTaxCalc()) {
+        return excludedAmount;
+    }
+    return applyTaxToExcludedPrice(excludedAmount, taxRate, taxType);
+}
+
+// カスタムセレクトの値を配列形式で取得（API/価格計算用。表示中のもののみ）
+// options.forPriceCalc: true のときは価格計算用（無効値は0として送る）。カート追加時は false で実際の値を送りサーバーで「入力値に誤りがあります」を返させる
+function getCustomSelectListFromDom(options) {
+    options = options || {};
+    var forPriceCalc = options.forPriceCalc === true;
+    var customSelectList = [];
+    var seenCustomSelectIds = {};
+    $('.makeshop-custom-select-wrap:visible').each(function() {
+        var $wrap = $(this);
+        var customSelectId = $wrap.attr('data-custom-select-id');
+        if (seenCustomSelectIds[customSelectId]) {
+            return;
+        }
+        seenCustomSelectIds[customSelectId] = true;
+
+        var inputType = parseInt($wrap.attr('data-input-type'), 10);
+        var selectedItemId = '';
+        var numericValue = 0;
+        var shouldSendNumericValue = false;
+
+        switch (inputType) {
+            case 0: // dropdown
+                selectedItemId = $wrap.find('select.makeshop-custom-select').val() || '0';
+                break;
+            case 1: // button
+                var $selected = $wrap.find('button.makeshop-custom-select-button.selected');
+                selectedItemId = $selected.length ? $selected.attr('data-value') || '0' : '0';
+                break;
+            case 2: // image button
+                var $selectedImage = $wrap.find('button.makeshop-custom-select-image-button.selected');
+                selectedItemId = $selectedImage.length ? $selectedImage.attr('data-value') || '0' : '0';
+                break;
+            case 3: // radio
+                var $checked = $wrap.find('input.makeshop-custom-select-radio:checked');
+                selectedItemId = $checked.length ? $checked.val() || '0' : '0';
+                break;
+            case 4: // text
+                var $text = $wrap.find('input.makeshop-custom-select-text');
+                var rawVal = $text.val();
+                var textMin = parseFloat($text.attr('min'));
+                var textMax = parseFloat($text.attr('max'));
+                var textStep = parseFloat($text.attr('step'));
+                var isPurchasable = isPurchasableNumericValue(rawVal, textMin, textMax, textStep);
+                if (rawVal === '') {
+                    selectedItemId = '0';
+                    // カート追加時は未入力を「0」と区別するため numeric_value を送らない
+                    // （価格計算時は従来どおり 0 を送る）
+                    if (forPriceCalc) {
+                        numericValue = 0;
+                        shouldSendNumericValue = true;
+                    }
+                } else if (forPriceCalc && !isPurchasable) {
+                    selectedItemId = '0';
+                    numericValue = 0;
+                    shouldSendNumericValue = true;
+                } else {
+                    numericValue = parseFloat(rawVal) || 0;
+                    selectedItemId = $text.attr('data-selected-item-id') || '1';
+                    shouldSendNumericValue = true;
+                }
+                break;
+        }
+
+        if (selectedItemId !== '') {
+            var customSelectData = {
+                custom_select_id: customSelectId,
+                selected_item_id: selectedItemId
+            };
+            // 数値入力型の場合、未入力時（カート追加時）は numeric_value を送らない
+            if (inputType === 4 && shouldSendNumericValue) {
+                customSelectData.numeric_value = numericValue;
+            }
+            customSelectList.push(customSelectData);
+        }
+    });
+    return customSelectList;
+}
+
+// 数値入力カスタムセレクト用：final_priceからbasePriceを算出してoptionDataに保存（SKU価格＋加算の表示用）
+function updateBasePriceFromFinalPrice(optionData, finalPrice, purchaseType, isCustomSelectAdditionalEnabled) {
+    if (!optionData || !optionData.length) {
+        return;
+    }
+    var customSelectAdditional = 0;
+    $('.makeshop-custom-select-wrap:visible').each(function() {
+        if (parseInt($(this).attr('data-input-type'), 10) === 4) {
+            var $numInput = $(this).find('input.makeshop-custom-select-text');
+            if ($numInput.length) {
+                var val = getNumericInputPurchasableValue($numInput);
+                var up = parseFloat($numInput.attr('data-unit-price')) || 0;
+                var upTaxRate = parseFloat($numInput.attr('data-unit-price-tax-rate')) || 0;
+                var upTaxType = $numInput.attr('data-unit-price-tax-type') || 'round';
+                customSelectAdditional += applyTaxToExcludedPrice(Math.round(val * up), upTaxRate, upTaxType);
+            }
+        }
+    });
+    var finalPriceNum = parseFloat(String(finalPrice).replace(/[^0-9.-]/g, '')) || 0;
+    var additionalForBasePrice = (isCustomSelectAdditionalEnabled === false) ? 0 : customSelectAdditional;
+    var basePriceValue = finalPriceNum - Math.round(additionalForBasePrice);
+    var safeBasePrice = (typeof basePriceValue === 'number' && !isNaN(basePriceValue)) ? basePriceValue : finalPriceNum;
+    optionData.data('basePrice', safeBasePrice);
+    if (purchaseType) {
+        optionData.data(OPTION_DATA_KEY_BASE_PRICE_PREFIX + purchaseType, safeBasePrice);
+    }
+}
+
+// 条件を評価する（グローバル関数）
+// conditionsは配列（GroupMappingConditions）
+// 配列内の各要素はTriggerConditionで、OR条件（どれか1つを満たせばOK）
+function evaluateCustomSelectCondition(conditions, values) {
+    if (!conditions || !Array.isArray(conditions) || conditions.length === 0) {
+        return true;
+    }
+    
+    // 配列内の各TriggerConditionを評価（OR条件）
+    for (var i = 0; i < conditions.length; i++) {
+        var triggerCondition = conditions[i];
+        
+        if (!triggerCondition || !triggerCondition.trigger_custom_select_id || !triggerCondition.rules) {
+            continue;
+        }
+        
+        var triggerCustomSelectId = triggerCondition.trigger_custom_select_id;
+        var rules = triggerCondition.rules;
+        
+        if (!Array.isArray(rules) || rules.length === 0) {
+            continue;
+        }
+        
+        // デフォルト値が設定されていない場合はこのtrigger条件を満たさない
+        if (!values.hasOwnProperty(triggerCustomSelectId)) {
+            continue;
+        }
+        
+        var actualValue = values[triggerCustomSelectId];
+        
+        // rules内の各要素はConditionRuleで、AND条件（すべてを満たす必要がある）
+        var allRulesMet = true;
+        for (var j = 0; j < rules.length; j++) {
+            var rule = rules[j];
+            
+            if (!rule || !rule.operator) {
+                allRulesMet = false;
+                break;
+            }
+            
+            var operator = rule.operator;
+            var ruleMet = false;
+            
+            if (operator === 'eq') {
+                // item_ids内はOR条件（どれか1つに一致すればOK）
+                if (rule.item_ids && Array.isArray(rule.item_ids)) {
+                    var actualValueInt = parseInt(actualValue, 10);
+                    for (var k = 0; k < rule.item_ids.length; k++) {
+                        if (actualValueInt === parseInt(rule.item_ids[k], 10)) {
+                            ruleMet = true;
+                            break;
+                        }
+                    }
+                }
+            } else if (operator === 'gte') {
+                // numeric_value以上
+                if (rule.numeric_value !== undefined) {
+                    ruleMet = (parseFloat(actualValue) >= parseFloat(rule.numeric_value));
+                }
+            } else if (operator === 'lte') {
+                // numeric_value以下
+                if (rule.numeric_value !== undefined) {
+                    ruleMet = (parseFloat(actualValue) <= parseFloat(rule.numeric_value));
+                }
+            }
+            
+            if (!ruleMet) {
+                allRulesMet = false;
+                break;
+            }
+        }
+        
+        // このtrigger条件を満たした場合はtrueを返す（OR条件）
+        if (allRulesMet) {
+            return true;
+        }
+    }
+    
+    // すべてのtrigger条件を満たさなかった場合
+    return false;
+}
+
+// 条件再評価を実行してDOMを更新
+function reEvaluateCustomSelectConditions(skipNumericTrigger) {
+    var values = getCustomSelectValues();
+    
+    $('.makeshop-custom-select-wrap').each(function() {
+        var $wrap = $(this);
+        var hasCondition = $wrap.attr('data-has-condition') === '1';
+        
+        if (!hasCondition) {
+            // 条件がない場合は常に表示
+            $wrap.show();
+            $wrap.attr('data-condition-met', '1');
+            return;
+        }
+        
+        var conditionData = $wrap.attr('data-condition');
+        if (!conditionData) {
+            $wrap.show();
+            $wrap.attr('data-condition-met', '1');
+            return;
+        }
+        
+        try {
+            var conditions = JSON.parse(conditionData);
+            // conditionsは配列（GroupMappingConditions）
+            if (!Array.isArray(conditions)) {
+                conditions = [];
+            }
+            
+            var conditionMet = evaluateCustomSelectCondition(conditions, values);
+            
+            // 前回の状態を確認（data-condition-metを更新する前に）
+            var previousConditionMet = $wrap.attr('data-condition-met') === '1';
+            
+            if (conditionMet) {
+                $wrap.show();
+                $wrap.attr('data-condition-met', '1');
+                
+                // 非表示から表示になった場合のみ初期値を適用
+                if (!previousConditionMet) {
+                    var inputType = parseInt($wrap.attr('data-input-type'), 10);
+                    var defaultItemId = $wrap.attr('data-default-item-id');
+                    
+                    switch (inputType) {
+                        case 0: // dropdown
+                            var $select = $wrap.find('select.makeshop-custom-select');
+                            if ($select.length) {
+                                var currentVal = $select.val();
+                                // 未選択状態の場合のみ初期値を適用
+                                if ((currentVal === '0' || currentVal === null || currentVal === '' || currentVal === undefined) && defaultItemId) {
+                                    var $defaultOption = $select.find('option[value="' + defaultItemId + '"]');
+                                    if ($defaultOption.length && $defaultOption.val() !== '0') {
+                                        $select.val($defaultOption.val());
+                                        $select.trigger('change');
+                                    }
+                                }
+                            }
+                            break;
+                        case 1: // button
+                            var $buttons = $wrap.find('button.makeshop-custom-select-button');
+                            if ($buttons.length && !$buttons.filter('.selected').length && defaultItemId) {
+                                var $defaultButton = $buttons.filter('[data-value="' + defaultItemId + '"]');
+                                if ($defaultButton.length) {
+                                    // 表示用トリガーバーのラベルを更新
+                                    var csIdBtn = $wrap.attr('data-custom-select-id');
+                                    var $barBtnRoot = $('.ms-cs-trigger-bar[data-target-id="' + csIdBtn + '"]');
+                                    if ($barBtnRoot.length) {
+                                        var $barBtn = $barBtnRoot.find('.ms-cs-value-text');
+                                        var labelBtn = $defaultButton.find('.makeshop-custom-select-button-text').text();
+                                        if ($barBtn.length && labelBtn) {
+                                            $barBtn.text(labelBtn);
+                                        }
+                                    }
+
+                                    // 既存のclickハンドラに任せて選択状態・価格更新を実行
+                                    $defaultButton.trigger('click');
+                                }
+                            }
+                            break;
+                        case 2: // image button
+                            var $imageButtons = $wrap.find('button.makeshop-custom-select-image-button');
+                            if ($imageButtons.length && !$imageButtons.filter('.selected').length && defaultItemId) {
+                                var $defaultImageButton = $imageButtons.filter('[data-value="' + defaultItemId + '"]');
+                                if ($defaultImageButton.length) {
+                                    // 表示用トリガーバーのラベル＋画像を更新
+                                    var csIdImg = $wrap.attr('data-custom-select-id');
+                                    var $barImgRoot = $('.ms-cs-trigger-bar[data-target-id="' + csIdImg + '"]');
+                                    if ($barImgRoot.length) {
+                                        var $barImgText = $barImgRoot.find('.ms-cs-value-text');
+                                        var $barImgWrap = $barImgRoot.find('.ms-cs-selected-image-wrap');
+                                        var labelImg = $defaultImageButton.find('.makeshop-custom-select-button-text').text();
+                                        if ($barImgText.length && labelImg) {
+                                            $barImgText.text(labelImg);
+                                        }
+                                        // ボタン内の画像を反映
+                                        var $srcImg = $defaultImageButton.find('.makeshop-custom-select-image').first();
+                                        if ($barImgWrap.length && $srcImg.length) {
+                                            $barImgWrap.empty().append($srcImg.clone());
+                                            $barImgWrap.show();
+                                        }
+                                    }
+
+                                    // 既存のclickハンドラに任せて選択状態・価格更新を実行
+                                    $defaultImageButton.trigger('click');
+                                }
+                            }
+                            break;
+                        case 3: // radio
+                            var $radios = $wrap.find('input.makeshop-custom-select-radio');
+                            if ($radios.length && !$radios.filter(':checked').length && defaultItemId) {
+                                var $defaultRadio = $radios.filter('[value="' + defaultItemId + '"]');
+                                if ($defaultRadio.length) {
+                                    $radios.prop('checked', false);
+                                    $defaultRadio.prop('checked', true);
+                                    $defaultRadio.trigger('change');
+                                }
+                            }
+                            break;
+                        case 4: // text
+                            var $text = $wrap.find('input.makeshop-custom-select-text');
+                            if ($text.length) {
+                                var currentTextVal = parseFloat($text.val()) || 0;
+                                var minValue = parseFloat($text.attr('min')) || 0;
+                                // 値が最小値以下の場合（未設定状態）のみ初期値を適用
+                                if (currentTextVal <= minValue) {
+                                    var rawDefault = $text.attr('value');
+                                    var defaultValue = (rawDefault !== undefined && rawDefault !== null && rawDefault !== '') ? parseFloat(rawDefault) : NaN;
+
+                                    // デフォルト値が明示的に設定されている場合のみ反映する
+                                    if (!isNaN(defaultValue)) {
+                                        $text.val(defaultValue);
+                                        // 価格表示を更新
+                                        var unitPrice = parseFloat($text.attr('data-unit-price')) || 0;
+                                        var $priceSpan = $wrap.find('.makeshop-custom-select-text-price');
+                                        var $textWrap = $wrap.find('.makeshop-custom-select-text-wrap');
+                                        var prefix = $textWrap.attr('data-price-format-prefix');
+                                        var suffix = $textWrap.attr('data-price-format-suffix');
+                                        var unitPriceTaxRate = parseFloat($text.attr('data-unit-price-tax-rate')) || 0;
+                                        var unitPriceTaxType = $text.attr('data-unit-price-tax-type') || 'round';
+                                        if (unitPrice != 0 && prefix && suffix) {
+                                            var totalPrice = formatCustomSelectNumericAddonForDisplay(Math.round(defaultValue * unitPrice), unitPriceTaxRate, unitPriceTaxType);
+                                            var sign = (totalPrice >= 0) ? '+' : '';
+                                            var priceText = prefix + sign + numberFormat(totalPrice) + suffix;
+                                            if ($priceSpan.length) {
+                                                $priceSpan.text(priceText);
+                                            }
+                                        }
+                                        $text.trigger('change');
+                                    }
+                                }
+                            }
+                            break;
+                    }
+                }
+            } else {
+                $wrap.hide();
+                $wrap.attr('data-condition-met', '0');
+                
+                // 非表示になったカスタムセレクトの値をリセット
+                var inputType = parseInt($wrap.attr('data-input-type'), 10);
+                switch (inputType) {
+                    case 0: // dropdown
+                        $wrap.find('select.makeshop-custom-select').val('0');
+                        break;
+                    case 1: // button
+                        $wrap.find('button.makeshop-custom-select-button').removeClass('selected');
+                        break;
+                    case 2: // image button
+                        $wrap.find('button.makeshop-custom-select-image-button').removeClass('selected');
+                        break;
+                    case 3: // radio
+                        $wrap.find('input.makeshop-custom-select-radio').prop('checked', false);
+                        break;
+                    case 4: // text
+                        var $text = $wrap.find('input.makeshop-custom-select-text');
+                        // 非表示時は数値をクリアし「未入力」状態に戻す
+                        $text.val('');
+                        var $priceSpan = $wrap.find('.makeshop-custom-select-text-price');
+                        if ($priceSpan.length) {
+                            $priceSpan.text('');
+                        }
+                        break;
+                }
+            }
+        } catch (e) {
+            console.error('条件評価エラー:', e);
+            $wrap.show();
+            $wrap.attr('data-condition-met', '1');
+        }
+    });
+    // 条件に合致して初めて表示された数値入力の価格表示を更新
+    if (!skipNumericTrigger) {
+        $('.makeshop-custom-select-wrap:visible').each(function() {
+            if (parseInt($(this).attr('data-input-type'), 10) === 4) {
+                $(this).find('input.makeshop-custom-select-text').trigger('change');
+            }
+        });
+    }
+}
+
+/**
+ * 全カスタムセレクト要素の現在の状態（ID・表示/非表示・条件充足）のスナップショットを文字列として取得する。
+ * reEvaluateCustomSelectConditionsUntilStable() で収束判定に使用される。
+ * @returns {string} 各要素の状態を '|' 区切りで連結した文字列
+ */
+function getCustomSelectConditionStateSnapshot() {
+    var snapshot = [];
+    $('.makeshop-custom-select-wrap').each(function() {
+        var $wrap = $(this);
+        var id = $wrap.attr('data-custom-select-id') || '';
+        var visible = $wrap.is(':visible') ? '1' : '0';
+        var met = $wrap.attr('data-condition-met') === '1' ? '1' : '0';
+        snapshot.push(id + ':' + visible + ':' + met);
+    });
+    return snapshot.join('|');
+}
+
+/**
+ * 条件評価を安定するまで繰り返し実行する。
+ * 多段依存（A→B→C→D…）の連鎖評価を1回の呼び出しで収束させる。
+ * @param {boolean} skipNumericTrigger - 数値入力のchangeイベントトリガーをスキップするか
+ */
+function reEvaluateCustomSelectConditionsUntilStable(skipNumericTrigger) {
+    var maxIterations = Math.max(1, $('.makeshop-custom-select-wrap').length);
+    var i;
+    for (i = 0; i < maxIterations; i++) {
+        var before = getCustomSelectConditionStateSnapshot();
+        reEvaluateCustomSelectConditions(skipNumericTrigger);
+        var after = getCustomSelectConditionStateSnapshot();
+        if (before === after) {
+            break;
+        }
+    }
+}
+
+$(function() {
+    initItemOption();
+    initItemCustomSelect();
+    initItemRestock();
+    initItemSkuRestock();
+    initItemSkuInformation();
+    initItemFavorite();
+    initItemCart();
+    initItemSkuCart();
+    initItemContact();
+    initItemOptionImage();
+    initItemMetaField();
+});
+
+/**
+ * 商品属性のバリエーション切替（#10964）
+ *
+ * 商品ページ表示時にバリエーションごとの値をページ内に保持しておき、
+ * バリエーションが選択されたら data-id 付きの要素の中身を差し替える。
+ * 上書きの無いバリエーションでは商品の値に戻す。
+ */
+function initItemMetaField()
+{
+    var metaFieldData = $('#makeshop-page-item-metafield-data');
+    if (!metaFieldData.length) {
+        return;
+    }
+
+    var optionIdPrefix = metaFieldData.attr('data-id-option-prefix');
+    var metaFieldIdPrefix = metaFieldData.attr('data-id-metafield-prefix');
+    if (!optionIdPrefix || !metaFieldIdPrefix) {
+        return;
+    }
+
+    var skuValues = metaFieldData.attr('data-sku-values');
+    if (!skuValues) {
+        // SKU単位の上書きが1件も無い商品は切り替えるものが無い
+        return;
+    }
+
+    var data = null;
+    try {
+        data = JSON.parse(skuValues);
+    } catch (e) {
+        return;
+    }
+    if (!data || !data.sku) {
+        return;
+    }
+
+    var $options = $('[data-id^="' + optionIdPrefix + '"]').not('[data-id*="_custom_"]');
+    if (!$options.length) {
+        return;
+    }
+
+    // 同じ要素に価格取得の change ハンドラが bind されているため、名前空間を付けて初期化時に巻き込まないようにする
+    $options.on('change.metafield', function() {
+        var $this = $(this);
+        var dataId = $this.attr('data-id');
+        if (!dataId || dataId.indexOf('_custom_') !== -1) {
+            return;
+        }
+
+        // 同じバリエーションの組をテンプレートに複数配置できるため、変更された組の選択値だけを見る
+        var optionListIndex = $('[data-id="' + dataId + '"]').not('[data-id*="_custom_"]').index(this);
+        var optionListSetCount = $('[data-id="' + optionIdPrefix + '1"]').not('[data-id*="_custom_"]').length;
+        if (optionListSetCount === 0) {
+            return;
+        }
+
+        var optionMax = $options.length / optionListSetCount;
+        var optionList = [];
+        for (var i = 0; i < optionMax; i++) {
+            var value = $('[data-id="' + optionIdPrefix + (i + 1) + '"]').not('[data-id*="_custom_"]').eq(optionListIndex).val();
+            optionList.push(parseInt(value, 10) || 0);
+        }
+
+        var skuKey = (optionList[0] || 0) + '-' + (optionList[1] || 0);
+        var values = $.extend({}, data['default'] || {}, data.sku[skuKey] || {});
+        $.each(values, function(key, html) {
+            var $target = $('[data-id="' + metaFieldIdPrefix + key + '"]');
+            if (!$target.length) {
+                return;
+            }
+            // 値が無くなるバリエーションでは要素ごと隠す。
+            // 一括出力（list_html）は値だけ消すと属性名の空行が残るため、行ごと隠す
+            //
+            // 属性を1件ずつ書いているテンプレートでは行ラッパがショップ自作なので、
+            // data-makeshop-item-metafield-row を付けてもらったらそれも同じ対象にする
+            // （makeshop-jp/popeye#37716）。closest() はショップ自作のDOMも遡るため、
+            // 既存クラスと同じ仕組みでそのまま出し入れできる。
+            // 既存クラス .makeshop-item-metafield-item を案内しないのは、
+            // 既定テーマのCSSが体裁を当てており、ショップ独自レイアウトに乗ってしまうため
+            var hasValue = (html !== '');
+            $target.html(html).toggle(hasValue);
+            $target.closest('.makeshop-item-metafield-item, [data-makeshop-item-metafield-row]').toggle(hasValue);
+        });
+    }).trigger('change.metafield');
+}
+
+function initItemOption()
+{
+    var optionData = $('#makeshop-page-item-option-data');
+    var purchaseTypeNormal = optionData.attr('data-purchase-type-normal');
+    var purchaseTypeSubscription = optionData.attr('data-purchase-type-subscription');
+    var optionIdPrefix = optionData.attr('data-id-option-prefix');
+    var priceIdPrefix = optionData.attr('data-id-price-prefix');
+    var priceExcludedTaxIdPrefix = optionData.attr('data-id-price-excluded-tax-prefix');
+    var taxIdPrefix = optionData.attr('data-id-tax-prefix');
+    var pointIdPrefix = optionData.attr('data-id-point-prefix');
+
+    $('[data-id^="' + optionIdPrefix + '"]').not('[data-id*="_custom_"]').on('change', function() {
+    	var $this = $(this);
+    	var dataId = $this.attr('data-id');
+    	if (!dataId || dataId.indexOf('_custom_') !== -1) {
+    	    return false;
+    	}
+    	var optionListIndex = $('[data-id="' + dataId + '"]').not('[data-id*="_custom_"]').index(this);
+        var optionListSetCount = $('[data-id="' + optionIdPrefix + '1"]').not('[data-id*="_custom_"]').length;
+
+        var priceIdPrefixCount = $('[data-id^="' + priceIdPrefix + '"]').length;
+        var priceExcludedTaxIdPrefixCount = $('[data-id^="' + priceExcludedTaxIdPrefix + '"]').length;
+        var taxIdPrefixCount = $('[data-id^="' + taxIdPrefix + '"]').length;
+        var pointIdPrefixCount = $('[data-id^="' + pointIdPrefix + '"]').length;
+        
+        var priceIdCount = $('[data-id="' + priceIdPrefix + purchaseTypeNormal + '"]').length;
+        var priceExcludedTaxIdCount = $('[data-id="' + priceExcludedTaxIdPrefix + purchaseTypeNormal + '"]').length;
+        var taxIdCount = $('[data-id="' + taxIdPrefix + purchaseTypeNormal + '"]').length;
+        var pointIdCount = $('[data-id="' + pointIdPrefix + purchaseTypeNormal + '"]').length;
+
+        var subscriptionPriceIdCount = $('[data-id="' + priceIdPrefix + purchaseTypeSubscription + '"]').length;
+        var subscriptionPriceExcludedTaxIdCount = $('[data-id="' + priceExcludedTaxIdPrefix + purchaseTypeSubscription + '"]').length;
+        var subscriptionTaxIdCount = $('[data-id="' + taxIdPrefix + purchaseTypeSubscription + '"]').length;
+        var subscriptionPointIdCount = $('[data-id="' + pointIdPrefix + purchaseTypeSubscription + '"]').length;
+        
+        var ajaxLoop = [];
+        if (optionListSetCount === priceIdPrefixCount) {
+        	var $priceElement = $('[data-id^="' + priceIdPrefix + '"]').eq(optionListIndex);
+        	if ($priceElement.length && $priceElement.attr('data-id')) {
+        		var purchaseType = $priceElement.attr('data-id').replace(priceIdPrefix, '');
+        		ajaxLoop.push({ is_repeat_sale: (purchaseType === purchaseTypeSubscription) });
+        	}
+        } else if (optionListSetCount === priceExcludedTaxIdPrefixCount) {
+        	var $priceElement = $('[data-id^="' + priceExcludedTaxIdPrefix + '"]').eq(optionListIndex);
+        	if ($priceElement.length && $priceElement.attr('data-id')) {
+        		var purchaseType = $priceElement.attr('data-id').replace(priceExcludedTaxIdPrefix, '');
+        		ajaxLoop.push({ is_repeat_sale: (purchaseType === purchaseTypeSubscription) });
+        	}
+        } else {
+        	if (0 < priceIdCount || 0 < priceExcludedTaxIdCount) {
+        	    ajaxLoop.push({ is_repeat_sale: false });
+        	}
+        	if (0 < subscriptionPriceIdCount || 0 < subscriptionPriceExcludedTaxIdCount) {
+        	    ajaxLoop.push({ is_repeat_sale: true });
+        	}
+        }
+
+        var optionList = [];
+        if (optionListSetCount !== 0) {
+            var optionMax = $('[data-id^="' + optionIdPrefix + '"]').not('[data-id*="_custom_"]').length / optionListSetCount;
+            for (var i = 0; i < optionMax; i++) {
+                optionList.push($('[data-id="' + optionIdPrefix + (i + 1) + '"]').not('[data-id*="_custom_"]').eq(optionListIndex).val());
+            }
+        }
+
+        // カスタムセレクトの値を取得（バリエーション変更時も加算価格が反映されるようにする）
+        // 条件再評価を実行（initItemOption内でも条件を再評価）
+        reEvaluateCustomSelectConditionsUntilStable(false);
+        
+        var customSelectList = getCustomSelectListFromDom();
+
+        if (ajaxLoop.length === 0) {
+            return false;
+        }
+        
+        var itemCode = optionData.attr('data-brandcode');
+        if (!itemCode) {
+            return false;
+        }
+        
+        for (var ajaxIndex = 0; ajaxIndex < ajaxLoop.length; ajaxIndex++) {
+	        $.ajax({
+	            url: '/shop/item_info.html',
+	            type: 'POST',
+	            data: JSON.stringify({
+	            	'element_index': optionListIndex,
+	                'item_code': itemCode,
+	                'option_list': optionList,
+                    'custom_select_list': customSelectList,
+	                'is_repeat_sale': ajaxLoop[ajaxIndex].is_repeat_sale
+	            }),
+	            contentType: 'application/json',
+	            dataType: 'json'
+	        }).done(function(data) {
+	        	var purchaseType = purchaseTypeNormal;
+	        	if (data.is_repeat_sale) {
+	        		purchaseType = purchaseTypeSubscription;
+	        	}
+
+	        	updateItemOptionPrice(data.element_index, data.final_price, optionListSetCount, priceIdPrefix, priceIdPrefixCount, priceIdCount, subscriptionPriceIdCount, purchaseType);
+            	updateItemOptionPrice(data.element_index, data.final_price_excluded_tax, optionListSetCount, priceExcludedTaxIdPrefix, priceExcludedTaxIdPrefixCount, priceExcludedTaxIdCount, subscriptionPriceExcludedTaxIdCount, purchaseType);
+	        	updateItemOptionPrice(data.element_index, data.final_tax, optionListSetCount, taxIdPrefix, taxIdPrefixCount, taxIdCount, subscriptionTaxIdCount, purchaseType);
+	        	updateItemOptionPrice(data.element_index, data.final_point, optionListSetCount, pointIdPrefix, pointIdPrefixCount, pointIdCount, subscriptionPointIdCount, purchaseType);
+
+                // 数値入力カスタムセレクト用の基準価格を購入種別ごとに保持
+                // 回数割引あり定期はカスタムセレクト追加金額を反映しない
+                var isRepeatDiscount = !!data.is_repeat_discount;
+                optionData.data(OPTION_DATA_KEY_REPEAT_DISCOUNT_PREFIX + purchaseType, isRepeatDiscount ? 1 : 0);
+                var shouldApplyCustomSelectAdditional = !(data.is_repeat_sale && isRepeatDiscount);
+                updateBasePriceFromFinalPrice(optionData, data.final_price, purchaseType, shouldApplyCustomSelectAdditional);
+
+	            // #8668: Determine whether all variation dropdowns have a valid selection (value !== '0').
+	            var isOptionSelected = true;
+	            if (optionListSetCount === 0) {
+	                isOptionSelected = false;
+	            } else {
+	                for (var i = 0; i < optionList.length; i++) {
+	                    if (optionList[i] === '0' || optionList[i] === 0) {
+	                        isOptionSelected = false;
+	                        break;
+	                    }
+	                }
+	            }
+	            // Update data-option-selected attribute and CSS classes for template use.
+	            var $variationWrap = $('[data-option-selected]');
+	            if ($variationWrap.length) {
+	                $variationWrap.attr('data-option-selected', isOptionSelected ? '1' : '0');
+	                if (isOptionSelected) {
+	                    $variationWrap.removeClass('option-not-selected').addClass('option-selected');
+	                } else {
+	                    $variationWrap.removeClass('option-selected').addClass('option-not-selected');
+	                }
+	            }
+	            // Update selected SKU stock quantity text element if present.
+	            var $skuQtyEl = $('[data-id="item-selected-sku-stock-quantity"]');
+	            if ($skuQtyEl.length) {
+	                $skuQtyEl.text(data.is_selected_sku_stock_unlimited ? '' : data.selected_sku_stock_quantity);
+	            }
+
+	            // カスタムセレクトの選択内容要約を表示
+	            var $summaryEl = $('[data-id="item-custom-select-summary"]');
+	            if ($summaryEl.length) {
+	                var summaryText = (data.custom_select_summary != null && data.custom_select_summary !== '') ? data.custom_select_summary : '';
+	                $summaryEl.text(summaryText).toggle(summaryText !== '');
+	            }
+
+	            if (typeof MakeShop_afterItemOptionChange === 'function') {
+	                var hookData = {
+	                    elementIndex: data.element_index,
+	                    originalCode: data.original_code,
+	                    isSoldout: data.is_soldout,
+	                    imageL: data.image_l,
+	                    imageS: data.image_s,
+	                    // #8668
+	                    isOptionSelected: isOptionSelected,
+	                    selectedSkuStockQuantity: data.selected_sku_stock_quantity,
+	                    isSelectedSkuSoldout: data.is_selected_sku_soldout,
+	                    isSelectedSkuStockUnlimited: data.is_selected_sku_stock_unlimited,
+	                    isSelectedSkuSmallStock: data.is_selected_sku_small_stock,
+	                    method: {
+	                        modal: openModalMessage
+	                    }
+	                };
+	                if (MakeShop_afterItemOptionChange(hookData) === false) {
+	                    return;
+	                }
+	            }
+	        });
+        }
+        
+        return false;
+    }).trigger('change');
+}
+
+function updateItemOptionPrice(index, value, optionListSetCount, idPrefix, idPrefixCount, idCount, subscriptionIdCount, purchaseType)
+{
+    if (optionListSetCount === idPrefixCount) {
+    	$('[data-id^="' + idPrefix + '"]').eq(index).html(value);
+    } else if (optionListSetCount === idCount || optionListSetCount === subscriptionIdCount) {
+    	$('[data-id="' + idPrefix + purchaseType + '"]').eq(index).html(value);
+    } else {
+    	$('[data-id="' + idPrefix + purchaseType + '"]').eq(0).html(value);
+    }
+}
+
+function initItemCustomSelect()
+{
+    var optionData = $('#makeshop-page-item-option-data');
+    if (!optionData.length) {
+        return;
+    }
+
+    function getCustomSelectSyncPayload($wrap, inputType) {
+        switch (inputType) {
+            case 0:
+                return {
+                    kind: 'choice',
+                    value: $wrap.find('select.makeshop-custom-select').val() || '0'
+                };
+            case 1:
+                var $selectedButton = $wrap.find('button.makeshop-custom-select-button.selected').first();
+                return {
+                    kind: 'choice',
+                    value: $selectedButton.length ? ($selectedButton.attr('data-value') || '0') : '0'
+                };
+            case 2:
+                var $selectedImageButton = $wrap.find('button.makeshop-custom-select-image-button.selected').first();
+                return {
+                    kind: 'choice',
+                    value: $selectedImageButton.length ? ($selectedImageButton.attr('data-value') || '0') : '0'
+                };
+            case 3:
+                var $checkedRadio = $wrap.find('input.makeshop-custom-select-radio:checked').first();
+                return {
+                    kind: 'choice',
+                    value: $checkedRadio.length ? ($checkedRadio.val() || '0') : '0'
+                };
+            case 4:
+                var $textInput = $wrap.find('input.makeshop-custom-select-text').first();
+                return {
+                    kind: 'numeric',
+                    value: $textInput.length ? ($textInput.val() || '') : ''
+                };
+            default:
+                return null;
+        }
+    }
+
+    /**
+     * 同期先のカスタムセレクト要素にペイロードの状態を反映する。
+     * ※ changeイベントは意図的に発火させない（イベントハンドラ経由で再度syncが呼ばれ無限ループになるため）。
+     */
+    function applyCustomSelectSyncPayload($wrap, payload) {
+        if (!payload) {
+            return;
+        }
+        var inputType = parseInt($wrap.attr('data-input-type'), 10);
+        if (payload.kind === 'choice') {
+            var choiceValue = payload.value || '0';
+            switch (inputType) {
+                case 0:
+                    $wrap.find('select.makeshop-custom-select').val(choiceValue);
+                    break;
+                case 1:
+                    var $buttons = $wrap.find('button.makeshop-custom-select-button');
+                    $buttons.removeClass('selected');
+                    $buttons.filter('[data-value="' + choiceValue + '"]').addClass('selected');
+                    break;
+                case 2:
+                    var $imageButtons = $wrap.find('button.makeshop-custom-select-image-button');
+                    $imageButtons.removeClass('selected');
+                    $imageButtons.filter('[data-value="' + choiceValue + '"]').addClass('selected');
+                    break;
+                case 3:
+                    var $radios = $wrap.find('input.makeshop-custom-select-radio');
+                    $radios.prop('checked', false);
+                    $radios.filter('[value="' + choiceValue + '"]').prop('checked', true);
+                    break;
+            }
+            return;
+        }
+        if (payload.kind === 'numeric' && inputType === 4) {
+            var $targetTextInput = $wrap.find('input.makeshop-custom-select-text').first();
+            if ($targetTextInput.length) {
+                $targetTextInput.val(payload.value || '');
+                $targetTextInput.data('prevRawValue', $targetTextInput.val() || '');
+            }
+        }
+    }
+
+    function syncDuplicateCustomSelect($sourceWrap, inputType) {
+        var customSelectId = $sourceWrap.attr('data-custom-select-id');
+        if (!customSelectId) {
+            return;
+        }
+        var payload = getCustomSelectSyncPayload($sourceWrap, inputType);
+        if (!payload) {
+            return;
+        }
+        $('.makeshop-custom-select-wrap').each(function() {
+            var $targetWrap = $(this);
+            if ($targetWrap.get(0) === $sourceWrap.get(0)) {
+                return;
+            }
+            if ($targetWrap.attr('data-custom-select-id') !== customSelectId) {
+                return;
+            }
+            applyCustomSelectSyncPayload($targetWrap, payload);
+        });
+    }
+
+    function normalizeRadioGroupNamesForDuplicateCustomSelect() {
+        var radioWrapGroups = {};
+        $('.makeshop-custom-select-wrap').each(function() {
+            var $wrap = $(this);
+            var inputType = parseInt($wrap.attr('data-input-type'), 10);
+            if (inputType !== 3) {
+                return;
+            }
+            var customSelectId = $wrap.attr('data-custom-select-id') || '';
+            var $radios = $wrap.find('input.makeshop-custom-select-radio');
+            if (!$radios.length) {
+                return;
+            }
+            var originalName = $radios.first().attr('name') || '';
+            if (!originalName) {
+                return;
+            }
+            var groupKey = customSelectId + '::' + originalName;
+            if (!radioWrapGroups[groupKey]) {
+                radioWrapGroups[groupKey] = [];
+            }
+            radioWrapGroups[groupKey].push({
+                wrap: $wrap,
+                radios: $radios,
+                originalName: originalName
+            });
+        });
+
+        $.each(radioWrapGroups, function(groupKey, groupItems) {
+            if (!groupItems || groupItems.length <= 1) {
+                return;
+            }
+            for (var index = 0; index < groupItems.length; index++) {
+                var item = groupItems[index];
+                var uniqueName = item.originalName + '_dup_' + index;
+                item.radios.attr('name', uniqueName);
+            }
+        });
+    }
+
+    normalizeRadioGroupNamesForDuplicateCustomSelect();
+    
+    var purchaseTypeNormal = optionData.attr('data-purchase-type-normal');
+    var purchaseTypeSubscription = optionData.attr('data-purchase-type-subscription');
+    var priceIdPrefix = optionData.attr('data-id-price-prefix');
+    var priceExcludedTaxIdPrefix = optionData.attr('data-id-price-excluded-tax-prefix');
+    var taxIdPrefix = optionData.attr('data-id-tax-prefix');
+    var pointIdPrefix = optionData.attr('data-id-point-prefix');
+
+    // カスタムセレクトの変更イベントを監視
+    $('.makeshop-custom-select-wrap').each(function() {
+        var $wrap = $(this);
+        var inputType = parseInt($wrap.attr('data-input-type'), 10);
+        
+        switch (inputType) {
+            case 0: // dropdown
+                $wrap.find('select.makeshop-custom-select').on('change', function() {
+                    syncDuplicateCustomSelect($wrap, inputType);
+                    updateCustomSelectPrice();
+                });
+                break;
+                
+            case 1: // button
+                $wrap.find('button.makeshop-custom-select-button').on('click', function() {
+                    var $button = $(this);
+                    $wrap.find('button.makeshop-custom-select-button').removeClass('selected');
+                    $button.addClass('selected');
+                    syncDuplicateCustomSelect($wrap, inputType);
+                    updateCustomSelectPrice();
+                });
+                break;
+            case 2: // image button
+                $wrap.find('button.makeshop-custom-select-image-button').on('click', function() {
+                    var $button = $(this);
+                    $wrap.find('button.makeshop-custom-select-image-button').removeClass('selected');
+                    $button.addClass('selected');
+                    syncDuplicateCustomSelect($wrap, inputType);
+                    updateCustomSelectPrice();
+                });
+                break;
+                
+            case 3: // radio
+                $wrap.find('input.makeshop-custom-select-radio').on('change', function() {
+                    syncDuplicateCustomSelect($wrap, inputType);
+                    updateCustomSelectPrice();
+                });
+                break;
+           case 4: // text
+                var $textInput = $wrap.find('input.makeshop-custom-select-text');
+                $textInput.data('prevRawValue', $textInput.val() || '');
+                $textInput.on('input change', function(e) {
+                    // 入力中は商品価格を更新
+                    reEvaluateCustomSelectConditionsUntilStable(true);
+                    var $input = $(this);
+                    var prevRaw = $input.data('prevRawValue') || '';
+                    var rawVal = $input.val();
+                    var value = parseFloat(rawVal);
+                    var minVal = parseFloat($input.attr('min'));
+                    var stepVal = parseFloat($input.attr('step'));
+                    if (rawVal !== '' && !isNaN(value)) {
+                        var originalEvent = e && e.originalEvent ? e.originalEvent : null;
+                        var isDirectTextInput = e && e.type === 'input' && originalEvent && !!originalEvent.inputType;
+                        var wasEmpty = prevRaw === '' || prevRaw === null;
+                        var valueEqualsStep = !isNaN(stepVal) && Math.round(value * 100) === Math.round(stepVal * 100);
+                        var minDiffersFromStep = isNaN(minVal) || Math.round(minVal * 100) !== Math.round(stepVal * 100);
+                        var isFirstIncrementFromEmpty =
+                            !isDirectTextInput &&
+                            wasEmpty &&
+                            valueEqualsStep &&
+                            minDiffersFromStep;
+                        if (isFirstIncrementFromEmpty) {
+                            value = minVal;
+                            $input.val(value);
+                        }
+                    } else {
+                        value = value || 0;
+                    }
+                    $input.data('prevRawValue', $input.val());
+                    syncDuplicateCustomSelect($wrap, inputType);
+                    var unitPrice = parseFloat($input.attr('data-unit-price')) || 0;
+                    var unitPriceTaxRate = parseFloat($input.attr('data-unit-price-tax-rate')) || 0;
+                    var unitPriceTaxType = $input.attr('data-unit-price-tax-type') || 'round';
+                    var $priceSpan = $wrap.find('.makeshop-custom-select-text-price');
+                    var $textWrap = $wrap.find('.makeshop-custom-select-text-wrap');
+                    var prefix = $textWrap.attr('data-price-format-prefix');
+                    var suffix = $textWrap.attr('data-price-format-suffix');
+                    var priceValue = getNumericInputPurchasableValue($input);
+                    if (unitPrice != 0 && prefix && suffix) {
+                        var totalPrice = formatCustomSelectNumericAddonForDisplay(Math.round(priceValue * unitPrice), unitPriceTaxRate, unitPriceTaxType);
+                        var sign = (totalPrice >= 0) ? '+' : '';
+                        var priceText = prefix + sign + numberFormat(totalPrice) + suffix;
+                        if ($priceSpan.length) {
+                            $priceSpan.text(priceText);
+                        } else {
+                            $wrap.append($('<span class="makeshop-custom-select-text-price"></span>').text(priceText));
+                        }
+                    }
+                    var optionIdPrefix = optionData.attr('data-id-option-prefix');
+                    var priceIdPrefix = optionData.attr('data-id-price-prefix');
+                    var optionListSetCount = $('[data-id="' + optionIdPrefix + '1"]').not('[data-id*="_custom_"]').length;
+                    var priceIdPrefixCount = $('[data-id^="' + priceIdPrefix + '"]').length;
+                    var priceIdCount = $('[data-id="' + priceIdPrefix + purchaseTypeNormal + '"]').length;
+                    var subscriptionPriceIdCount = $('[data-id="' + priceIdPrefix + purchaseTypeSubscription + '"]').length;
+
+                    var customSelectAdditional = 0;
+                    $('.makeshop-custom-select-wrap:visible').each(function() {
+                        if (parseInt($(this).attr('data-input-type'), 10) === 4) {
+                            var $numInput = $(this).find('input.makeshop-custom-select-text');
+                            if ($numInput.length) {
+                                var v = getNumericInputPurchasableValue($numInput);
+                                var u = parseFloat($numInput.attr('data-unit-price')) || 0;
+                                var uTaxRate = parseFloat($numInput.attr('data-unit-price-tax-rate')) || 0;
+                                var uTaxType = $numInput.attr('data-unit-price-tax-type') || 'round';
+                                customSelectAdditional += applyTaxToExcludedPrice(Math.round(v * u), uTaxRate, uTaxType);
+                            }
+                        }
+                    });
+
+                    var purchaseTypesToUpdate = [];
+                    if (priceIdCount > 0) {
+                        purchaseTypesToUpdate.push(purchaseTypeNormal);
+                    }
+                    if (subscriptionPriceIdCount > 0) {
+                        purchaseTypesToUpdate.push(purchaseTypeSubscription);
+                    }
+                    if (purchaseTypesToUpdate.length === 0) {
+                        // 通常・定期いずれの価格要素も見つからない場合は更新をスキップ
+                        return;
+                    }
+
+                    for (var ptIdx = 0; ptIdx < purchaseTypesToUpdate.length; ptIdx++) {
+                        var targetPurchaseType = purchaseTypesToUpdate[ptIdx];
+                        var isRepeatDiscount = parseInt(optionData.data(OPTION_DATA_KEY_REPEAT_DISCOUNT_PREFIX + targetPurchaseType), 10) === 1;
+                        var additionalForTarget = customSelectAdditional; 
+                        if (targetPurchaseType === purchaseTypeSubscription && isRepeatDiscount) {
+                            additionalForTarget = 0;
+                        }
+                        var basePrice = parseFloat(optionData.data(OPTION_DATA_KEY_BASE_PRICE_PREFIX + targetPurchaseType));
+                        if (isNaN(basePrice)) {
+                            basePrice = parseFloat(optionData.data('basePrice'));
+                        }
+                        if (isNaN(basePrice)) {
+                            continue;
+                        }
+                        var newPrice = Math.round(basePrice + additionalForTarget);
+                        if (typeof newPrice !== 'number' || isNaN(newPrice)) {
+                            newPrice = 0;
+                        }
+                        updateItemOptionPrice(0, numberFormat(newPrice), optionListSetCount, priceIdPrefix, priceIdPrefixCount, priceIdCount, subscriptionPriceIdCount, targetPurchaseType);
+                    }
+                });
+                // フォーカスアウト時のみ価格反映のリクエストを送る
+                $textInput.on('blur', function() {
+                    updateCustomSelectPrice();
+                });
+                break;
+        }
+    });
+    
+    function updateCustomSelectPrice() {
+        // 条件再評価を実行
+        reEvaluateCustomSelectConditionsUntilStable(true);
+        // カスタムセレクトの数値入力の変更でラベルを手動更新
+        $('.makeshop-custom-select-wrap:visible').each(function() {
+            if (parseInt($(this).attr('data-input-type'), 10) === 4) {
+                var $wrap = $(this);
+                var $input = $wrap.find('input.makeshop-custom-select-text');
+                if ($input.length) {
+                    var value = getNumericInputPurchasableValue($input);
+                    var unitPrice = parseFloat($input.attr('data-unit-price')) || 0;
+                    var unitPriceTaxRate = parseFloat($input.attr('data-unit-price-tax-rate')) || 0;
+                    var unitPriceTaxType = $input.attr('data-unit-price-tax-type') || 'round';
+                    var $priceSpan = $wrap.find('.makeshop-custom-select-text-price');
+                    var $textWrap = $wrap.find('.makeshop-custom-select-text-wrap');
+                    var prefix = $textWrap.attr('data-price-format-prefix');
+                    var suffix = $textWrap.attr('data-price-format-suffix');
+                    if (unitPrice != 0 && prefix && suffix) {
+                        var totalPrice = formatCustomSelectNumericAddonForDisplay(Math.round(value * unitPrice), unitPriceTaxRate, unitPriceTaxType);
+                        var sign = (totalPrice >= 0) ? '+' : '';
+                        var priceText = prefix + sign + numberFormat(totalPrice) + suffix;
+                        if ($priceSpan.length) {
+                            $priceSpan.text(priceText);
+                        } else {
+                            $wrap.append($('<span class="makeshop-custom-select-text-price"></span>').text(priceText));
+                        }
+                    }
+                }
+            }
+        });
+        var optionData = $('#makeshop-page-item-option-data');
+        if (!optionData.length) {
+            return;
+        }
+        
+        var purchaseTypeNormal = optionData.attr('data-purchase-type-normal');
+        var purchaseTypeSubscription = optionData.attr('data-purchase-type-subscription');
+        var priceIdPrefix = optionData.attr('data-id-price-prefix');
+        var priceExcludedTaxIdPrefix = optionData.attr('data-id-price-excluded-tax-prefix');
+        var taxIdPrefix = optionData.attr('data-id-tax-prefix');
+        var pointIdPrefix = optionData.attr('data-id-point-prefix');
+        var optionIdPrefix = optionData.attr('data-id-option-prefix');
+        
+        if (!purchaseTypeNormal || !purchaseTypeSubscription || !priceIdPrefix || !priceExcludedTaxIdPrefix || !taxIdPrefix || !pointIdPrefix || !optionIdPrefix) {
+            return;
+        }
+        
+        // 通常オプションの値を取得
+        var optionList = [];
+        var optionListSetCount = $('[data-id="' + optionIdPrefix + '1"]').not('[data-id*="_custom_"]').length;
+        if (optionListSetCount !== 0) {
+            var optionMax = $('[data-id^="' + optionIdPrefix + '"]').not('[data-id*="_custom_"]').length / optionListSetCount;
+            for (var i = 0; i < optionMax; i++) {
+                optionList.push($('[data-id="' + optionIdPrefix + (i + 1) + '"]').not('[data-id*="_custom_"]').eq(0).val() || 0);
+            }
+        }
+        
+        // カスタムセレクトの値を取得（価格計算用：無効値は0として送りベース価格を返させる）
+        var customSelectList = getCustomSelectListFromDom({ forPriceCalc: true });
+
+        // 価格更新のためのAJAXリクエスト
+        var priceIdPrefixCount = $('[data-id^="' + priceIdPrefix + '"]').length;
+        var priceExcludedTaxIdPrefixCount = $('[data-id^="' + priceExcludedTaxIdPrefix + '"]').length;
+        var taxIdPrefixCount = $('[data-id^="' + taxIdPrefix + '"]').length;
+        var pointIdPrefixCount = $('[data-id^="' + pointIdPrefix + '"]').length;
+        
+        var priceIdCount = $('[data-id="' + priceIdPrefix + purchaseTypeNormal + '"]').length;
+        var priceExcludedTaxIdCount = $('[data-id="' + priceExcludedTaxIdPrefix + purchaseTypeNormal + '"]').length;
+        var taxIdCount = $('[data-id="' + taxIdPrefix + purchaseTypeNormal + '"]').length;
+        var pointIdCount = $('[data-id="' + pointIdPrefix + purchaseTypeNormal + '"]').length;
+
+        var subscriptionPriceIdCount = $('[data-id="' + priceIdPrefix + purchaseTypeSubscription + '"]').length;
+        var subscriptionPriceExcludedTaxIdCount = $('[data-id="' + priceExcludedTaxIdPrefix + purchaseTypeSubscription + '"]').length;
+        var subscriptionTaxIdCount = $('[data-id="' + taxIdPrefix + purchaseTypeSubscription + '"]').length;
+        var subscriptionPointIdCount = $('[data-id="' + pointIdPrefix + purchaseTypeSubscription + '"]').length;
+        
+        var ajaxLoop = [];
+        if (optionListSetCount === priceIdPrefixCount) {
+            var $priceElement = $('[data-id^="' + priceIdPrefix + '"]').eq(0);
+            var priceDataId = $priceElement.attr('data-id');
+            if (priceDataId) {
+                var purchaseType = priceDataId.replace(priceIdPrefix, '');
+                ajaxLoop.push({ is_repeat_sale: (purchaseType === purchaseTypeSubscription) });
+            }
+        } else if (optionListSetCount === priceExcludedTaxIdPrefixCount) {
+            var $priceElement = $('[data-id^="' + priceExcludedTaxIdPrefix + '"]').eq(0);
+            var priceDataId = $priceElement.attr('data-id');
+            if (priceDataId) {
+                var purchaseType = priceDataId.replace(priceExcludedTaxIdPrefix, '');
+                ajaxLoop.push({ is_repeat_sale: (purchaseType === purchaseTypeSubscription) });
+            }
+        } else {
+            if (0 < priceIdCount || 0 < priceExcludedTaxIdCount) {
+                ajaxLoop.push({ is_repeat_sale: false });
+            }
+            if (0 < subscriptionPriceIdCount || 0 < subscriptionPriceExcludedTaxIdCount) {
+                ajaxLoop.push({ is_repeat_sale: true });
+            }
+        }
+        
+        // カスタムセレクトのみの場合でも価格計算を実行
+        if (ajaxLoop.length === 0 && customSelectList.length > 0) {
+            if (0 < priceIdCount || 0 < priceExcludedTaxIdCount) {
+                ajaxLoop.push({ is_repeat_sale: false });
+            }
+            if (0 < subscriptionPriceIdCount || 0 < subscriptionPriceExcludedTaxIdCount) {
+                ajaxLoop.push({ is_repeat_sale: true });
+            }
+        }
+        
+        if (ajaxLoop.length === 0) {
+            return;
+        }
+        
+        var itemCode = optionData.attr('data-brandcode');
+        if (!itemCode) {
+            return;
+        }
+        
+        for (var ajaxIndex = 0; ajaxIndex < ajaxLoop.length; ajaxIndex++) {
+            var requestData = {
+                'element_index': 0,
+                'item_code': itemCode,
+                'option_list': optionList,
+                'custom_select_list': customSelectList,
+                'is_repeat_sale': ajaxLoop[ajaxIndex].is_repeat_sale
+            };
+            
+            $.ajax({
+                url: '/shop/item_info.html',
+                type: 'POST',
+                data: JSON.stringify(requestData),
+                contentType: 'application/json',
+                dataType: 'json'
+            }).done(function(data) {
+                var purchaseType = purchaseTypeNormal;
+                if (data.is_repeat_sale) {
+                    purchaseType = purchaseTypeSubscription;
+                }
+
+                updateItemOptionPrice(0, data.final_price, optionListSetCount, priceIdPrefix, priceIdPrefixCount, priceIdCount, subscriptionPriceIdCount, purchaseType);
+                updateItemOptionPrice(0, data.final_price_excluded_tax, optionListSetCount, priceExcludedTaxIdPrefix, priceExcludedTaxIdPrefixCount, priceExcludedTaxIdCount, subscriptionPriceExcludedTaxIdCount, purchaseType);
+                updateItemOptionPrice(0, data.final_tax, optionListSetCount, taxIdPrefix, taxIdPrefixCount, taxIdCount, subscriptionTaxIdCount, purchaseType);
+                updateItemOptionPrice(0, data.final_point, optionListSetCount, pointIdPrefix, pointIdPrefixCount, pointIdCount, subscriptionPointIdCount, purchaseType);
+
+                // 数値入力カスタムセレクト用の基準価格を購入種別ごとに保持
+                // 回数割引あり定期はカスタムセレクト追加金額を反映しない
+                var isRepeatDiscount = !!data.is_repeat_discount;
+                optionData.data(OPTION_DATA_KEY_REPEAT_DISCOUNT_PREFIX + purchaseType, isRepeatDiscount ? 1 : 0);
+                var shouldApplyCustomSelectAdditional = !(data.is_repeat_sale && isRepeatDiscount);
+                updateBasePriceFromFinalPrice(optionData, data.final_price, purchaseType, shouldApplyCustomSelectAdditional);
+
+                // カスタムセレクトの選択内容要約を表示
+                var $summaryEl = $('[data-id="item-custom-select-summary"]');
+                if ($summaryEl.length) {
+                    var summaryText = (data.custom_select_summary != null && data.custom_select_summary !== '') ? data.custom_select_summary : '';
+                    $summaryEl.text(summaryText).toggle(summaryText !== '');
+                }
+            }).fail(function(jqXHR, textStatus, errorThrown) {
+                console.error('カスタムセレクト価格計算エラー:', textStatus, errorThrown);
+            });
+        }
+    }
+    
+    // 数値入力カスタムセレクトがある場合、表示中の価格から算出
+    $('.makeshop-custom-select-wrap').each(function() {
+        if (parseInt($(this).attr('data-input-type'), 10) === 4) {
+            var priceIdPrefix = optionData.attr('data-id-price-prefix');
+            var $firstPriceEl = $('[data-id="' + priceIdPrefix + purchaseTypeNormal + '"]').eq(0);
+            var initialPurchaseType = purchaseTypeNormal;
+            if (!$firstPriceEl.length) {
+                $firstPriceEl = $('[data-id="' + priceIdPrefix + purchaseTypeSubscription + '"]').eq(0);
+                initialPurchaseType = purchaseTypeSubscription;
+            }
+            if ($firstPriceEl.length) {
+                var currentPriceText = $firstPriceEl.text().replace(/[^0-9]/g, '');
+                var currentPrice = parseInt(currentPriceText, 10) || 0;
+                var customSelectAdditional = 0;
+                $('.makeshop-custom-select-wrap:visible').each(function() {
+                    if (parseInt($(this).attr('data-input-type'), 10) === 4) {
+                        var $numInput = $(this).find('input.makeshop-custom-select-text');
+                        if ($numInput.length) {
+                            var v = getNumericInputPurchasableValue($numInput);
+                            var u = parseFloat($numInput.attr('data-unit-price')) || 0;
+                            var uTaxRate = parseFloat($numInput.attr('data-unit-price-tax-rate')) || 0;
+                            var uTaxType = $numInput.attr('data-unit-price-tax-type') || 'round';
+                            customSelectAdditional += applyTaxToExcludedPrice(Math.round(v * u), uTaxRate, uTaxType);
+                        }
+                    }
+                });
+                var initialBase = currentPrice - Math.round(customSelectAdditional);
+                var safeInitialBase = (typeof initialBase === 'number' && !isNaN(initialBase)) ? initialBase : currentPrice;
+                optionData.data('basePrice', safeInitialBase);
+                optionData.data(OPTION_DATA_KEY_BASE_PRICE_PREFIX + initialPurchaseType, safeInitialBase);
+            }
+            return false;
+        }
+    });
+
+    // 初期表示時：数値入力の価格表示
+    $('.makeshop-custom-select-wrap').each(function() {
+        if (parseInt($(this).attr('data-input-type'), 10) === 4) {
+            $(this).find('input.makeshop-custom-select-text').trigger('change');
+        }
+    });
+    updateCustomSelectPrice();
+}
+
+function initItemRestock()
+{
+    var restockData = $('#makeshop-page-item-restock-data');
+    var restockUrl = restockData.attr('data-restock-url');
+    var hasOption = restockData.attr('data-has-option');
+    var optionIdPrefix = restockData.attr('data-id-option-prefix');
+    
+    $('[href="' + restockUrl + '"]').on('click', function() {
+        window.open('about:blank', 'itemRestockWindow', 'width=448,height=450,scrollbars=yes,resizable=yes');
+        
+        var optionString = '';
+        if (hasOption === 'Y') {
+            var optionList = [];
+            for (var i = 1; i <= 2; i++) {
+                var $option = $('[data-id="' + optionIdPrefix + i + '"]');
+                if ($option.length > 0) {
+                    optionList.push($option.eq(0).val());
+                }
+            }
+            if (optionList.length == 1) {
+                optionList.push(0);
+            }
+            optionString = optionList.join('_');
+        }
+        
+        $('#makeshop-form-item-restock [name=restock_option]').val(optionString);
+        $('#makeshop-form-item-restock').trigger('submit');
+        return false;
+    });
+}
+
+function initItemSkuRestock()
+{
+    var restockData = $('#makeshop-page-item-restock-data');
+    var restockUrlPrefix = restockData.attr('data-sku-restock-url-prefix');
+    
+    $('[href^="' + restockUrlPrefix + '"]').on('click', function() {
+        var params = $(this).attr('href').replace(restockUrlPrefix, '').split('-');
+        var optionString = params[0] + '_' + params[1];
+        
+        window.open('about:blank', 'itemRestockWindow', 'width=448,height=450,scrollbars=yes,resizable=yes');
+        $('#makeshop-form-item-restock [name=restock_option]').val(optionString);
+        $('#makeshop-form-item-restock').trigger('submit');
+        return false;
+    });
+}
+
+function initItemSkuInformation()
+{
+    var informationData = $('#makeshop-page-item-information-data');
+    var informationUrlPrefix = informationData.attr('data-sku-information-url-prefix');
+    
+    $('[href^="' + informationUrlPrefix + '"]').on('click', function() {
+        var source = $(this).attr('href');
+        var urlIndex = $('[href="' + source + '"]').index(this);
+        var params = source.replace(informationUrlPrefix, '').split('-');
+        
+        getItemInformation({
+            'source': source,
+            'element_index': urlIndex,
+            'item_code': informationData.attr('data-brandcode'),
+            'option_list': [params[0], params[1]]
+        });
+        
+        return false;
+    });
+}
+
+function initItemFavorite()
+{
+    var favoriteData = $('#makeshop-page-item-favorite-data');
+    var favoriteEntryUrlPrefix = favoriteData.attr('data-favorite-entry-url-prefix');
+    var favoriteRemoveUrlPrefix = favoriteData.attr('data-favorite-remove-url-prefix');
+    
+    $('[href^="' + favoriteEntryUrlPrefix + '"]').on('click', function() {
+        var source = $(this).attr('href');
+        var favoriteEntryUrlIndex = $('[href="' + source + '"]').index(this);
+        var params = source.replace(favoriteEntryUrlPrefix, '').split('-');
+
+        addItemFavorite({
+            'source': source,
+            'element_index': favoriteEntryUrlIndex,
+            'item_code': favoriteData.attr('data-brandcode'),
+            'option_list': [params[0], params[1]]
+        });
+        
+        return false;
+    });
+    
+    $('[href^="' + favoriteRemoveUrlPrefix + '"]').on('click', function() {
+        var source = $(this).attr('href');
+        var favoriteRemoveUrlIndex = $('[href="' + source + '"]').index(this);
+        var params = source.replace(favoriteRemoveUrlPrefix, '').split('-');
+
+        removeItemFavorite({
+        	'source': source,
+            'element_index': favoriteRemoveUrlIndex,
+            'item_code': favoriteData.attr('data-brandcode'),
+            'option_list': [params[0], params[1]]
+        });
+        
+        return false;
+    });
+}
+
+function initItemCart()
+{
+    var cartData = $('#makeshop-page-item-cart-data');
+    var cartEntryUrlPrefix = cartData.attr('data-cart-entry-url-prefix');
+    var purchaseTypeNormal = cartData.attr('data-purchase-type-normal');
+    var purchaseTypeSubscription = cartData.attr('data-purchase-type-subscription');
+    var quantityId = cartData.attr('data-id-quantity');
+    var optionIdPrefix = cartData.attr('data-id-option-prefix');
+    var namePrintIdPrefix = cartData.attr('data-id-name-print-prefix');
+    
+    $('[href^="' + cartEntryUrlPrefix + '"]').on('click', function() {
+    	var source = $(this).attr('href');
+        var cartEntryUrlPrefixIndex = $('[href^="' + cartEntryUrlPrefix + '"]').index(this);
+        var cartEntryUrlIndex = $('[href="' + source + '"]').index(this);
+
+        var cartEntryUrlPrefixCount = $('[href^="' + cartEntryUrlPrefix + '"]').length;
+        var cartEntryUrlCount = $('[href="' + source + '"]').length;
+        
+        var quantityIndex = 0;
+        var quantityCount = $('[data-id="' + quantityId + '"]').length;
+        if (quantityCount === cartEntryUrlPrefixCount) {
+            quantityIndex = cartEntryUrlPrefixIndex;
+        } else if (quantityCount === cartEntryUrlCount) {
+            quantityIndex = cartEntryUrlIndex;
+        }
+        var quantity = getFormValue(quantityId, quantityIndex);
+        quantity = (quantity === '') ? 1 : quantity;
+        
+        var optionListIndex = 0;
+        var optionListSetCount = $('[data-id="' + optionIdPrefix + '1"]').length;
+        if (optionListSetCount === cartEntryUrlPrefixCount) {
+            optionListIndex = cartEntryUrlPrefixIndex;
+        } else if (optionListSetCount === cartEntryUrlCount) {
+            optionListIndex = cartEntryUrlIndex;
+        }
+        var optionList = [];
+        if (optionListSetCount !== 0) {
+            var optionMax = $('[data-id^="' + optionIdPrefix + '"]').length / optionListSetCount;
+            for (var i = 0; i < optionMax; i++) {
+                optionList.push($('[data-id="' + optionIdPrefix + (i + 1) + '"]').eq(optionListIndex).val());
+            }
+        }
+
+        var namePrintListCount = $('[data-id="' + namePrintIdPrefix + '1"]').length;
+        var namePrintListIndex = getItemElementIndex(namePrintListCount, cartEntryUrlPrefixCount, cartEntryUrlPrefixIndex, cartEntryUrlCount, cartEntryUrlIndex);
+        var namePrintList = [];
+        if (namePrintListCount !== 0) {
+            var namePrintMax = $('[data-id^="' + namePrintIdPrefix + '"]').length / namePrintListCount;
+            for (var i = 0; i < namePrintMax; i++) {
+                namePrintList.push($('[data-id="' + namePrintIdPrefix + (i + 1) + '"]').eq(namePrintListIndex).val());
+            }
+        }
+        
+        var purchaseType = source.replace(cartEntryUrlPrefix, '');
+        
+        // カスタムセレクトの値を取得（表示中のカスタムセレクトのみ送る。非表示は条件未達のため含めない）
+        var customSelectList = getCustomSelectListFromDom();
+
+        addItemCart({
+            'source': source,
+            'element_index': cartEntryUrlIndex,
+            'item_code': cartData.attr('data-brandcode'),
+            'option_list': optionList,
+            'quantity': quantity,
+            'is_subscription': (purchaseType === purchaseTypeSubscription),
+            'name_print': namePrintList,
+            'custom_select_list': customSelectList,
+            'end_url': cartData.attr('data-cart-url')
+        });
+
+        return false;
+    });
+}
+
+function initItemSkuCart()
+{
+    var cartData = $('#makeshop-page-item-cart-data');
+    var cartEntryUrlPrefix = cartData.attr('data-sku-cart-entry-url-prefix');
+    var purchaseTypeNormal = cartData.attr('data-purchase-type-normal');
+    var purchaseTypeSubscription = cartData.attr('data-purchase-type-subscription');
+    var quantityId = cartData.attr('data-id-quantity');
+    var namePrintIdPrefix = cartData.attr('data-id-name-print-prefix');
+
+    $('[href^="' + cartEntryUrlPrefix + '"]').on('click', function() {
+    	var source = $(this).attr('href');
+        var cartParams = source.replace(cartEntryUrlPrefix, '').split('-');
+        var purchaseType = cartParams[0];
+        var optionList = [];
+        optionList.push(cartParams[1]);
+        optionList.push(cartParams[2]);
+        
+        var cartEntryUrlIndex = $('[href="' + source + '"]').index(this);
+        var cartEntryUrlCount = $('[href="' + source + '"]').length;
+        
+        var cartEntryUrlMatchIndex = $('[href^="' + cartEntryUrlPrefix + '"][href$="-' + cartParams[1] + '-' + cartParams[2] + '"]').index(this);
+        var cartEntryUrlMatchCount = $('[href^="' + cartEntryUrlPrefix + '"][href$="-' + cartParams[1] + '-' + cartParams[2] + '"]').length;;
+        
+        var quantityIndex = 0;
+        var quantityCount = $('[data-id="' + quantityId + '"]').length;
+        if (quantityCount === cartEntryUrlCount) {
+            quantityIndex = cartEntryUrlIndex;
+        } else if (quantityCount === cartEntryUrlMatchCount) {
+            quantityIndex = cartEntryUrlMatchIndex;
+        }
+        var quantity = getFormValue(quantityId, quantityIndex);
+        quantity = (quantity === '') ? 1 : quantity;
+        
+        var namePrintListCount = $('[data-id="' + namePrintIdPrefix + '1"]').length;
+        var namePrintListIndex = getItemElementIndex(namePrintListCount, cartEntryUrlCount, cartEntryUrlIndex, cartEntryUrlMatchCount, cartEntryUrlMatchIndex);
+        var namePrintList = [];
+        if (namePrintListCount !== 0) {
+            var namePrintMax = $('[data-id^="' + namePrintIdPrefix + '"]').length / namePrintListCount;
+            for (var i = 0; i < namePrintMax; i++) {
+                namePrintList.push($('[data-id="' + namePrintIdPrefix + (i + 1) + '"]').eq(namePrintListIndex).val());
+            }
+        }
+        
+        // カスタムセレクトの値を取得（表示中のカスタムセレクトのみ送る。非表示は条件未達のため含めない）
+        var customSelectList = getCustomSelectListFromDom();
+
+        addItemCart({
+            'source': source,
+            'element_index': cartEntryUrlIndex,
+            'item_code': cartData.attr('data-brandcode'),
+            'option_list': optionList,
+            'quantity': quantity,
+            'is_subscription': (purchaseType === purchaseTypeSubscription),
+            'name_print': namePrintList,
+            'custom_select_list': customSelectList,
+            'end_url': cartData.attr('data-cart-url')
+        });
+
+        return false;
+    });
+}
+
+function getItemElementIndex(count, cartEntryUrlPrefixCount, cartEntryUrlPrefixIndex, cartEntryUrlCount, cartEntryUrlIndex)
+{
+    var result = 0;
+    
+    if (count === cartEntryUrlPrefixCount) {
+        result = cartEntryUrlPrefixIndex;
+    } else if (count === cartEntryUrlCount) {
+        result = cartEntryUrlIndex;
+    }
+    
+    return result;
+}
+
+function addItemCart(params)
+{
+    $.ajax({
+        url: '/api/cart/',
+        type: 'POST',
+        data: JSON.stringify({
+            'action': 'add',
+            'source': params.source,
+            'element_index': params.element_index,
+            'item_code': params.item_code,
+            'option_list': params.option_list,
+            'quantity': params.quantity,
+            'is_subscription': params.is_subscription,
+            'name_print' : params.name_print,
+            'custom_select_list': params.custom_select_list || []
+        }),
+        contentType: 'application/json',
+        dataType: 'json'
+    }).done(function(data) {
+        if (data.result && data.conversion_list) {
+            insertConversionHtml(data.conversion_list);
+        }
+        if (data.result && data.ga4.event) {
+            makeshop_ga_gtag('event', data.ga4.event, data.ga4.parameters);
+        }
+
+        if (typeof MakeShop_afterCartEntry === 'function') {
+            var hookData = {
+                result: data.result,
+                source: data.source,
+                elementIndex: data.element_index,
+                systemCode: data.item_code,
+                totalQuantity: data.total_quantity,
+                error: data.error,
+                method: {
+                    modal: openModalMessage
+                }
+            };
+            if (MakeShop_afterCartEntry(hookData) === false) {
+                return;
+            }
+        }
+        
+        if (!data.result) {
+            openModalMessage(data.error.message);
+            return;
+        }
+
+        location.href = params.end_url;
+    });
+}
+
+function getItemInformation(params)
+{
+    $.ajax({
+        url: '/shop/item_info.html',
+        type: 'POST',
+        data: JSON.stringify({
+            'source': params.source,
+            'element_index': params.element_index,
+            'item_code': params.item_code,
+            'option_list': params.option_list
+        }),
+        contentType: 'application/json',
+        dataType: 'json'
+    }).done(function(data) {
+        if (typeof MakeShop_afterItemOptionInformation === 'function') {
+        	const optionRelatedImageList = [];
+        	for (const image of data.option_related_image_list) {
+        		optionRelatedImageList.push({ imageL: image.image_l, imageS: image.image_s });
+        	}
+            var hookData = {
+                elementIndex: data.element_index,
+                isSoldout: data.is_soldout,
+                imageL: data.image_l,
+                imageS: data.image_s,
+                optionRelatedImageList: optionRelatedImageList,
+                method: {
+                    modal: openModalMessage
+                }
+            };
+            if (MakeShop_afterItemOptionInformation(hookData) === false) {
+                return;
+            }
+        }
+    });
+}
+
+function addItemFavorite(params)
+{
+    $.ajax({
+        url: '/api/favorite/',
+        type: 'POST',
+        data: JSON.stringify({
+            'action': 'add',
+            'source': params.source,
+            'element_index': params.element_index,
+            'item_code': params.item_code,
+            'option_list': params.option_list
+        }),
+        contentType: 'application/json',
+        dataType: 'json'
+    }).done(function(data) {
+        if (typeof MakeShop_afterFavoriteEntry === 'function') {
+            var hookData = {
+                result: data.result,
+                source: data.source,
+                elementIndex: data.element_index,
+                systemCode: data.item_code,
+                error: data.error,
+                method: {
+                    modal: openModalMessage
+                }
+            };
+            if (MakeShop_afterFavoriteEntry(hookData) === false) {
+                return;
+            }
+        }
+        
+        if (!data.result) {
+            openModalMessage(data.error.message);
+            return;
+        }
+
+        openModalMessage(data.message);
+    });
+}
+
+function removeItemFavorite(params)
+{
+    $.ajax({
+        url: '/api/favorite/',
+        type: 'POST',
+        data: JSON.stringify({
+            'action': 'remove',
+            'source': params.source,
+            'element_index': params.element_index,
+            'item_code': params.item_code,
+            'option1': params.option_list[0],
+            'option2': params.option_list[1]
+        }),
+        contentType: 'application/json',
+        dataType: 'json'
+    }).done(function(data) {
+        if (typeof MakeShop_afterFavoriteRemove === 'function') {
+            var hookData = {
+                result: data.result,
+                source: data.source,
+                elementIndex: data.element_index,
+                systemCode: data.item_code,
+                error: data.error,
+                method: {
+                    modal: openModalMessage
+                }
+            };
+            if (MakeShop_afterFavoriteRemove(hookData) === false) {
+                return;
+            }
+        }
+        
+        if (!data.result) {
+            openModalMessage(data.error.message);
+            return;
+        }
+
+        openModalMessage(data.message);
+    });
+}
+
+function initItemOptionImage()
+{
+    var optionData = $('#makeshop-page-item-option-data');
+    if (!optionData.length) return;
+
+    var optionIdPrefix = optionData.attr('data-id-option-prefix');
+    var cartData = $('#makeshop-page-item-cart-data');
+    var cartEntryUrlPrefix = cartData.attr('data-sku-cart-entry-url-prefix');
+
+    $('.option-image-option2-item').on('click', function(e) {
+        if ($(e.target).closest('a').length) return;
+
+        var $cartLink = $(this).find('a[href^="' + cartEntryUrlPrefix + '"]').first();
+        if (!$cartLink.length) return;
+
+        var parts = $cartLink.attr('href').replace(cartEntryUrlPrefix, '').split('-');
+        var spcode1 = parts[1] || '0';
+        var spcode2 = parts[2] || '0';
+
+        var $selects = $('[data-id^="' + optionIdPrefix + '"]').not('[data-id*="_custom_"]');
+        $selects.eq(0).val(spcode1);
+        if ($selects.length >= 2) {
+            $selects.eq(1).val(spcode2);
+        }
+
+        if ($selects.length) {
+            $selects.first()[0].dispatchEvent(new Event('change', { bubbles: true }));
+        }
+    });
+}
+
+function initItemContact()
+{
+    var contactData = $('#makeshop-page-item-contact-data');
+    var contactUrl = contactData.attr('data-contact-url');
+
+    $('[href="' + contactUrl + '"]').on('click', function() {
+        $('#makeshop-form-item-contact').trigger('submit');
+        return false;
+    });
+}
+
+})($jQueryMakeShop);
+$jQueryMakeShop = null;
