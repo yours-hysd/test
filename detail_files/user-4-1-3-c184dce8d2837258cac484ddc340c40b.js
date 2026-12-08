@@ -403,15 +403,26 @@ function rnBuildMakerGroup(maker, groupClass, modelClass) {
   });
   return group;
 }
-function rnRenderNavMakers() {
+/*function rnRenderNavMakers() {
   const sidebarMakers = document.getElementById("rn-sidebar-makers");
   const drawerMakers = document.getElementById("rn-drawer-makers");
   rnCarData.forEach((maker) => {
     if (sidebarMakers && !sidebarMakers.hasAttribute("data-rn-server")) sidebarMakers.append(rnBuildMakerGroup(maker, "rn-sidebar-maker", "rn-sidebar-model"));
     if (drawerMakers && !drawerMakers.hasAttribute("data-rn-server")) drawerMakers.append(rnBuildMakerGroup(maker, "rn-drawer-maker", "rn-drawer-model"));
   });
+}*/
+function rnRenderNavMakers() {
+  const sidebarMakers = document.getElementById("rn-sidebar-makers");
+  const drawerMakers = document.getElementById("rn-drawer-makers");
+  const useSidebar = sidebarMakers && !sidebarMakers.hasAttribute("data-rn-server");
+  const useDrawer = drawerMakers && !drawerMakers.hasAttribute("data-rn-server");
+  if (useSidebar) sidebarMakers.replaceChildren();
+  if (useDrawer) drawerMakers.replaceChildren();
+  rnCarData.forEach((maker) => {
+    if (useSidebar) sidebarMakers.append(rnBuildMakerGroup(maker, "rn-sidebar-maker", "rn-sidebar-model"));
+    if (useDrawer) drawerMakers.append(rnBuildMakerGroup(maker, "rn-drawer-maker", "rn-drawer-model"));
+  });
 }
-
 /* ===== サイドナビ・ドロワー：カテゴリ選択 =====
    ★差し替え: rnCategories と /view/category/category-N を、MakeShopのカテゴリ名・カテゴリURLに置き換えます。 */
 function rnRenderNavCategories() {
@@ -529,6 +540,7 @@ function rnRenderNavCategoryList() {
   [["rn-sidebar-cats", "rn-sidebar-maker", "rn-sidebar-model", "rn-sidebar-single"], ["rn-drawer-cats", "rn-drawer-maker", "rn-drawer-model", "rn-drawer-single"]].forEach(([id, group, child, single]) => {
     const container = document.getElementById(id);
     if (!container || !nodes.length) return;
+    container.replaceChildren();   // ← この1行を追加
     nodes.forEach((node) => container.append(rnBuildCategoryNode(node, group, child, single)));
     const section = container.closest("section");
     if (section) section.hidden = false;
@@ -649,658 +661,489 @@ function rnCommonInit() {
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", rnCommonInit);
 else rnCommonInit();
-$('.instock').removeClass('off').addClass('on');
-
-function MakeShop_afterItemOptionChange(data) {
-    if (data.isSoldout) {
-        $('.instock').removeClass('on').addClass('off');
-        $('.outstock').removeClass('off').addClass('on');
-    } else {
-        $('.instock').removeClass('off').addClass('on');
-        $('.outstock').removeClass('on').addClass('off');
-    }
-    showOptionImage(data.imageL);
-}
-
-function MakeShop_afterFavoriteEntry(data) {
-    if (!data.result) {
-        data.method.modal(data.error.message);
-        return false;
-    }
-    $('a[href="' + data.source + '"]').addClass('hide').siblings('.favorite-on').removeClass('hide');
-    return false;
-}
-
-function MakeShop_afterFavoriteRemove(data) {
-    if (!data.result) {
-        data.method.modal(data.error.message);
-        return false;
-    }
-    $('a[href="' + data.source + '"]').addClass('hide').siblings('.favorite-off').removeClass('hide');
-    return false;
-}
-
-function MakeShop_afterCartEntry(data) {
-    if (data.result) {
-        $('.cart-badge').text(data.totalQuantity).show();
-        $('.modal-area').fadeIn();
-    } else {
-        data.method.modal(data.error.message);
-    }
-    return false;
-}
-
-function showOptionImage(url) {
-    if (url == '') { return; }
-    $('div.item-image ul.choice-btn img[src="' + url + '"]').trigger('click');
-}
-
-function initOptionImage(currentOption1) {
-    $('.option-image-option1 img').removeClass('buy');
-    currentOption1.find('img').addClass('buy');
-    $('.option-image-option2-item').hide().removeClass('buy');
-    var option1Name = currentOption1.attr('data-option-image-name1');
-    $('.option-image-option2-item[data-option-image-name1="' + option1Name + '"]').show();
-    $('.option-image-checkout-button').show();
-    $('.option-image-restock-button').hide();
-}
-
-function MakeShop_afterItemOptionInformation(data) {
-    const $img = $('<img>', { src: '/view/images/common/noimage.png', alt: '', class: 'item-image' });
-    $('.main-image').remove();
-    if (!data.optionRelatedImageList.length) {
-        $('div.item-image').prepend('<div class="main-image clearfix"></div>');
-        $('.main-image').append($img);
-    } else {
-        $('div.main-image').remove();
-    }
-    for (var i = $('.gallery').slick('getSlick').slideCount - 1; 0 <= i; i--) {
-        $('.gallery').slick('slickRemove', i);
-    }
-    for (var i = $('.choice-btn').slick('getSlick').slideCount - 1; 0 <= i; i--) {
-        $('.choice-btn').slick('slickRemove', i);
-    }
-    for (const image of data.optionRelatedImageList) {
-        $('.gallery').slick('slickAdd', '<li><img src="' + image.imageL + '" class="item-image" alt=""></li>');
-        $('.choice-btn').slick('slickAdd', '<li><img src="' + image.imageL + '" class="item-image" alt=""></li>');
-    }
-}
-
-$(function() {
-    $('.gallery').slick({
-        infinite: true,
-        prevArrow: '<div class="slick-prev"></div>',
-        nextArrow: '<div class="slick-next"></div>'
-    });
-
-    $('.choice-btn').slick({
-        infinite: true,
-        slidesToShow: 100,
-        focusOnSelect: true,
-        asNavFor: '.gallery'
-    });
-
-    $('.gallery').on('beforeChange', function(event, slick, currentSlide, nextSlide) {
-        $('.choice-btn .slick-slide').removeClass('slick-current').eq(nextSlide).addClass('slick-current');
-    });
-    
-    $('.modal-close, .modal-bg').on('click', function() {
-        $('.modal-area').fadeOut();
-    });
-
-    $('img.option-image').on('click', function() {
-        showOptionImage($(this).attr('data-option-image'));
-    });
-
-    $('.option-image-option1 a').on('click', function() {
-        initOptionImage($(this));
-    });
-    
-    $('.option-image-option2-item').on('click', function() {
-        $('.option-image-option2-item').removeClass('buy');
-        if ($(this).hasClass('option-image-soldout')) {
-            var restockButton = $(this).find('.option-image-restock-btn');
-            if (restockButton.length != 0) {
-                $(this).addClass('buy');
-                $('.option-image-checkout-button').hide();
-                $('.option-image-restock-button').show();
-            }
-        } else {
-            $(this).addClass('buy');
-            $('.option-image-checkout-button').show();
-            $('.option-image-restock-button').hide();
-        }
-    });
-    
-    $('a[href="#option-image-checkout"]').on('click', function(){
-        var cartButtonSelector = $(this).hasClass('subscription') ? '.option-image-subscription-btn' : '.option-image-btn';
-        var cartButton = $('.option-image-option2-item.buy').find(cartButtonSelector);
-        if (cartButton.length == 0) { alert('オプションを選択してください'); return false; }
-        cartButton[0].click();
-        return false;
-    });
-    
-    var optionImageOption1List = $('.option-image-option1 a');
-    if (optionImageOption1List.length != 0) { initOptionImage(optionImageOption1List.eq(0)); }
-
-    if ($('table.sku').length) {
-        $('.makeshop-option-wrap:has(.makeshop-option-select)').hide();
-    }
-    
-    const lightbox = GLightbox({ loop: true, touchNavigation: true, draggable: true });
-    if (typeof slider !== 'undefined') {
-        slider.on('observerUpdate', function() { lightbox.reload(); });
-        slider.on('slideChangeTransitionEnd', function() { lightbox.reload(); });
-    }
-
-    // --- custom select 統合最終版（小数点対応・フリーズ防止・画像判定あり） ---
-
-    function refreshTriggerBars() {
-        var triggers = document.querySelectorAll('.ms-cs-trigger-bar');
-        for (var i = 0; i < triggers.length; i++) {
-            var t = triggers[i];
-            var id = t.getAttribute('data-target-id');
-            var wrap = document.querySelector('.makeshop-custom-select-wrap[data-custom-select-id="' + id + '"]');
-            if (wrap) {
-                var isMet = wrap.getAttribute('data-condition-met') === '1';
-                t.style.setProperty('display', isMet ? 'flex' : 'none', 'important');
-            }
-        }
-    }
-
-    setTimeout(function() {
-        $('.ms-cs-trigger-bar').remove();
-        if (!$('.ms-cs-modal-content').length) {
-            $('body').append('<div class="ms-cs-modal-overlay"></div><div class="ms-cs-modal-content"><div class="ms-cs-modal-header"><span class="ms-cs-modal-title"></span><span class="ms-cs-modal-close">×</span></div><div class="ms-cs-modal-body"></div></div>');
-        }
-
-        $('.makeshop-custom-select-wrap').each(function() {
-            var $wrap = $(this);
-            var customSelectId = $wrap.data('custom-select-id');
-            var $labelEl = $wrap.find('.makeshop-option-label');
-            var formattedLabel = ($labelEl.text() || "").replace(/（必須）/g, '<span class="ms-cs-required">（必須）</span>');
-            $labelEl.html(formattedLabel);
-
-            if ($wrap.hasClass('makeshop-custom-select-image-button')) {
-                var $selectedBtn = $wrap.find('.selected');
-                var isSelected = $selectedBtn.length > 0;
-                var selectedText = isSelected ? $selectedBtn.text().trim() : '選択してください';
-                var selectedImgSrc = isSelected ? $selectedBtn.find('.makeshop-custom-select-image').attr('src') : '';
-                var imgHtml = selectedImgSrc ? `<div class="ms-cs-selected-image-wrap"><img src="${selectedImgSrc}"></div>` : `<div class="ms-cs-selected-image-wrap" style="display:none"></div>`;
-
-                var $trigger = $(`
-                    <div class="ms-cs-trigger-bar" data-target-id="${customSelectId}">
-                        <span class="ms-cs-label">${formattedLabel}</span>
-                        <span class="ms-cs-current-value" style="color: ${isSelected ? '#000' : '#888'}">
-                            ${imgHtml}
-                            <span class="ms-cs-value-text">${selectedText}</span>
-                        </span>
-                        <span class="ms-cs-arrow">＞</span>
-                    </div>
-                `);
-                $wrap.before($trigger);
-
-                $trigger.on('click', function(e) {
-                    e.preventDefault();
-                    var scrollY = $(window).scrollTop();
-                    $('body').addClass('ms-modal-open').css({'position': 'fixed', 'top': -scrollY + 'px', 'width': '100%'});
-                    $('.ms-cs-modal-title').html(formattedLabel);
-                    $wrap.after('<div class="ms-cs-placeholder" data-target-id="' + customSelectId + '"></div>');
-                    $('.ms-cs-modal-body').empty().append($wrap.show());
-                    $('.ms-cs-modal-overlay').show();
-                    $('.ms-cs-modal-content').css({'display': 'flex', 'position': 'fixed', 'top': '50%', 'left': '50%', 'transform': 'translate(-50%, -50%)', 'margin': '0'}).hide().fadeIn(150);
-                });
-            } else {
-                $wrap.show();
-                if ($wrap.hasClass('makeshop-custom-select-text')) {
-                    var $input = $wrap.find('.makeshop-custom-select-text');
-                    $wrap.find('.ms-cs-stepper-btn').remove();
-                    var $minus = $('<div class="ms-cs-stepper-btn ms-minus">－</div>');
-                    var $plus = $('<div class="ms-cs-stepper-btn ms-plus">＋</div>');
-                    $input.before($minus).after($plus);
-                    
-                    var step = parseFloat($input.attr('step')) || 1;
-                    var updateVal = function(nv) {
-                        var stepStr = step.toString();
-                        var precision = stepStr.indexOf('.') !== -1 ? stepStr.split('.')[1].length : 0;
-                        var fixedVal = parseFloat(nv).toFixed(precision);
-                        $input.val(fixedVal);
-                        $input[0].dispatchEvent(new Event('change', { bubbles: true }));
-                    };
-                    $minus.on('click', function() {
-                        var v = parseFloat($input.val()) || 0;
-                        var min = parseFloat($input.attr('min')) || 0;
-                        if (v > min) updateVal(v - step);
-                    });
-                    $plus.on('click', function() {
-                        var v = parseFloat($input.val()) || 0;
-                        var max = parseFloat($input.attr('max')) || 9999;
-                        if (v < max) updateVal(v + step);
-                    });
-                }
-            }
-        });
-
-        refreshTriggerBars();
-
-        var observeTarget = document.querySelector('.item-info') || document.body;
-        new MutationObserver(function(mutations) {
-            var shouldUpdate = mutations.some(function(m) {
-                return !$(m.target).closest('.ms-cs-trigger-bar').length;
-            });
-            if (shouldUpdate) refreshTriggerBars();
-        }).observe(observeTarget, {
-            attributes: true,
-            subtree: true,
-            attributeFilter: ['data-condition-met', 'class', 'style']
-        });
-
-    }, 500);
-
-    function closeCustomModal() {
-        var $content = $('.ms-cs-modal-body .makeshop-custom-select-wrap');
-        if ($content.length) {
-            var targetId = $content.data('custom-select-id');
-            $(`.ms-cs-placeholder[data-target-id="${targetId}"]`).replaceWith($content.hide());
-        }
-        var scrollY = Math.abs(parseInt($('body').css('top') || '0'));
-        $('body').removeClass('ms-modal-open').css({'position': '', 'top': '', 'width': ''});
-        $(window).scrollTop(scrollY);
-        $('.ms-cs-modal-overlay, .ms-cs-modal-content').fadeOut(150);
-        setTimeout(refreshTriggerBars, 100);
-    }
-
-    $(document).on('click', '.ms-cs-modal-close, .ms-cs-modal-overlay', closeCustomModal);
-
-    $(document).on('click', '.makeshop-custom-select-wrap .makeshop-custom-select-button', function() {
-        var $btn = $(this);
-        var $wrap = $btn.closest('.makeshop-custom-select-wrap');
-        $wrap.find('.makeshop-custom-select-button').removeClass('selected');
-        $btn.addClass('selected');
-
-        if ($wrap.parent().hasClass('ms-cs-modal-body')) {
-            var fullName = $btn.text().trim();
-            var imgSrc = $btn.find('.makeshop-custom-select-image').attr('src');
-            var targetId = $wrap.data('custom-select-id');
-            var $triggerValue = $(`.ms-cs-trigger-bar[data-target-id="${targetId}"] .ms-cs-current-value`);
-            $triggerValue.find('.ms-cs-value-text').text(fullName).parent().css('color', '#000');
-            var $imgWrap = $triggerValue.find('.ms-cs-selected-image-wrap');
-            if (imgSrc) { $imgWrap.html(`<img src="${imgSrc}">`).show(); } else { $imgWrap.hide(); }
-            closeCustomModal();
-        }
-    });
-});
-// SKU metafields: collapse to the first row only when there are two or more rows.
-// The button labels come from data-text-more / data-text-less in item.html.
-$(function() {
-    $('.sku-metafields').each(function() {
-        if ($(this).find('.makeshop-item-metafield-item').length > 1) {
-            $(this).addClass('is-collapsible');
-        }
-    });
-});
-$(document).on('click', '.sku-metafields-toggle', function() {
-    var $toggle = $(this);
-    var $wrap = $toggle.closest('.sku-metafields');
-    var isExpanded = !$wrap.hasClass('is-expanded');
-    $wrap.toggleClass('is-expanded', isExpanded);
-    $toggle.attr('aria-expanded', isExpanded ? 'true' : 'false');
-    $toggle.text($toggle.attr(isExpanded ? 'data-text-less' : 'data-text-more'));
-});
 
 
-/* =====================================================================
-   item.js &#8212; 商品詳細ページ用JS。「商品詳細ページのJS」欄の【末尾に追記】してください
-   （common.js を先に反映しておいてください。rnCarData / rnEscape を使います）
-   ・パンくずのカテゴリから、車種の切り替え欄と下位カテゴリ（すべて・外装・内装…）を作る
-   ・「その他の車種を選ぶ」のボトムシート（メーカー → 車種）
-   ・「ご購入の安心について」を、カートボタンの直前に移動
-   ・画面下の固定カートバー（既存のカートボタンを押す）
-   ===================================================================== */
-/* URLの中から、カテゴリIDの候補を全部拾う（/shopbrand/ct193/ 形式でも ?ct=ct193 形式でも対応） */
-function rnItemTokens(url) {
-  const out = [];
-  const text = String(url || "");
-  const path = text.replace(/^[a-z]+:\/\/[^\/]+/i, "").split(/[?#]/)[0];
-  path.split("/").forEach((part) => { if (part) out.push(part); });
-  (text.split("?")[1] || "").split("#")[0].split("&").forEach((pair) => { const v = pair.split("=")[1]; if (v) out.push(v); });
-  return out;
-}
-function rnItemId(url) {
-  const match = String(url || "").match(/\/shopbrand\/([^\/?#]+)/);
-  return match ? match[1] : "";
-}
-function rnItemNorm(text) {
-  return String(text || "").normalize("NFKC").replace(/\s+/g, "").toLowerCase();
-}
+const rnRowOrder = ["あ行", "か行", "さ行", "た行", "な行", "は行", "ま行", "や行", "ら行", "わ行"];
+/* ジャンルの表示順（先頭に「すべて」が自動で入ります。選ぶと車種のカテゴリページへ移動）。車種ごとの genres（common.js の rnCarData）に同名のキーがあるものだけが、プルダウンに出ます */
+const rnGenres = ["外装パーツ", "内装パーツ", "ライト系パーツ", "電子パーツ", "その他", "お得なセット割"];
 
-/* ----- 車種の切り替え欄：パンくず（リンクのIDと名前）から、メーカー・車種・ジャンルを探す ----- */
-function rnItemFindCar(crumbs) {
-  const byId = {}, byName = [];
-  rnCarData.forEach((maker) => maker.models.forEach((model) => {
-    const entry = { maker, model };
-    byId[rnItemId(model.url)] = entry;
-    Object.keys(model.genres || {}).forEach((name) => { byId[rnItemId(model.genres[name])] = entry; });
-    byName.push(entry);
-  }));
-  /* 1) リンクのIDで探す */
-  const found = [];
-  crumbs.forEach((crumb) => crumb.tokens.forEach((token) => { if (byId[token] && !found.includes(byId[token])) found.push(byId[token]); }));
-  /* 同じ車種が複数のカテゴリ（ct…形式とI…形式など）に入っているときは、ct…形式のカテゴリを優先
-     （例：40系 アルファード ヴェルファイア → ct665） */
-  if (found.length) return found.find((entry) => /^ct\d+$/.test(rnItemId(entry.model.url))) || found[0];
-  /* 2) 名前で探す（カテゴリ名＝車種名）。同じ名前が複数あるときは、パンくずにメーカー名もあるほうを優先 */
-  const names = crumbs.map((crumb) => rnItemNorm(crumb.name));
-  const hits = byName.filter((entry) => names.includes(rnItemNorm(entry.model.name)));
-  if (hits.length) return hits.find((entry) => names.includes(rnItemNorm(entry.maker.maker))) || hits[0];
-  return null;
-}
-function rnItemFindMaker(crumbs) {
-  const names = crumbs.map((crumb) => rnItemNorm(crumb.name));
-  return rnCarData.find((maker) => names.includes(rnItemNorm(maker.maker)) || crumbs.some((crumb) => crumb.tokens.includes(rnItemId(maker.url)))) || null;
-}
-function rnItemInitCar() {
-  const wrap = document.getElementById("rn-item-car");
-  if (!wrap || typeof rnCarData === "undefined") return;
-  const crumbs = [];
-  document.querySelectorAll(".rn-item-crumb .breadcrumb a").forEach((a) => {
-    crumbs.push({ name: a.textContent, tokens: rnItemTokens(a.getAttribute("href") || a.href) });
+/* ★差し替え: 以下3つはダミー。MakeShopのループタグ出力（HTML側）に置き換えるのが確実です */
+const rnProducts = [
+  { name: "LEDフォグランプ 2色切替モデル", price: "\u00A512,800" },
+  { name: "車種専用 LEDルームランプ", price: "\u00A54,980" },
+  { name: "ライセンスランプセット", price: "\u00A58,700" },
+  { name: "ドアミラー ウインカーランプ", price: "\u00A56,980" }
+];
+const rnRanked = [
+  { name: "LEDフォグランプ", price: "\u00A53,980" },
+  { name: "車種専用ルームランプ", price: "\u00A55,480" },
+  { name: "ライセンスランプ", price: "\u00A52,980" }
+];
+const rnNotices = [
+  { date: "2026/11/17", title: "年末年始の営業日について" },
+  { date: "2026/11/10", title: "適合表の更新について" },
+  { date: "2026/11/01", title: "サイトリニューアルのお知らせ" }
+];
+
+/* ===== 要素（初期化時に取得） ===== */
+let rnMaker = null, rnModel = null, rnGenre = null, rnMakerGrid = null;
+let rnSheet = null, rnBackdrop = null, rnSheetList = null, rnSheetFilter = null, rnSheetTitle = null;
+let rnLastFocus = null;
+
+/* ===== 日付別キャンペーン・SALEバナー ===== */
+/* ===== 日付別キャンペーン・SALEバナー ===== */
+function rnInitDailyCampaigns() {
+  const container = document.getElementById("rn-daily-campaigns"); /* なくても、メインバナーの日付指定は動きます */
+
+  const todayDate = new Date().getDate();
+  const matchesDays = (rule) => rule.split(",").some((part) => {
+    const token = part.trim();
+    const range = token.match(/^(\d+)\s*-\s*(\d+)$/);
+    if (range) return todayDate >= Number(range[1]) && todayDate <= Number(range[2]);
+    return todayDate === Number(token);
   });
-  const car = rnItemFindCar(crumbs);
-  const maker = car ? car.maker : rnItemFindMaker(crumbs);
-  if (car) {
-    const genres = car.model.genres || {};
-    const names = Object.keys(genres);
-    const activeName = names.find((name) => crumbs.some((crumb) => crumb.tokens.includes(rnItemId(genres[name])) || rnItemNorm(crumb.name) === rnItemNorm(name)));
-    const chips = [`<a href="${rnEscape(car.model.url)}">すべて</a>`]
-      .concat(names.map((name) => `<a href="${rnEscape(genres[name])}"${name === activeName ? ' class="is-on"' : ""}>${rnEscape(name)}</a>`));
-    wrap.innerHTML =
-      `<div class="rn-item-car__seg"><a class="rn-item-car__now" href="${rnEscape(car.model.url)}">${rnEscape(car.model.name)}</a>` +
-      `<button type="button" class="rn-item-car__other">その他の車種を選ぶ</button></div>` +
-      `<div class="rn-item-car__chips">${chips.join("")}</div>`;
-  } else {
-    /* 該当する車種が判定できないときは、車種切替ブロックごと非表示にする */
-    wrap.hidden = true;
-    if (window.console && console.info) console.info("[rn-item] パンくずから車種を判定できませんでした", crumbs);
-    return;
-  }
-  wrap.hidden = false;
-  const opener = wrap.querySelector(".rn-item-car__other, .rn-item-car__only");
-  if (opener) opener.addEventListener("click", () => rnItemOpenSheet(maker && !car ? maker : null));
+
+  const dateGroupNames = [...new Set(
+    Array.from(document.querySelectorAll("[data-date-group]"), (item) => item.dataset.dateGroup)
+  )];
+  dateGroupNames.forEach((name) => {
+    const options = Array.from(document.querySelectorAll(`[data-date-group="${name}"]`));
+    const selected = options.find((item) => item.dataset.days && matchesDays(item.dataset.days))
+      || options.find((item) => item.hasAttribute("data-default"));
+    options.forEach((item) => {
+      if (item === selected) item.removeAttribute("hidden");
+      else item.remove();
+    });
+  });
+
+  /* グループなしで data-days だけ付いたメインバナーは、その日だけ表示（当てはまらなければ取り除く） */
+  document.querySelectorAll("#rn-hero-track > [data-days]:not([data-date-group])").forEach((item) => {
+    if (matchesDays(item.dataset.days)) item.removeAttribute("hidden");
+    else item.remove();
+  });
+
+  if (!container) return;
+  const campaignTypes = [...new Set(
+    Array.from(container.querySelectorAll(".rn-campaign-set"), (set) => set.dataset.campaign)
+  )];
+  let anyActive = false;
+  campaignTypes.forEach((type) => {
+    const options = Array.from(container.querySelectorAll(`.rn-campaign-set[data-campaign="${type}"]`));
+    const selected = options.find((set) => set.dataset.days && matchesDays(set.dataset.days))
+      || options.find((set) => set.hasAttribute("data-default"));
+    options.forEach((set) => { set.hidden = set !== selected; });
+    if (selected) anyActive = true;
+  });
+  container.hidden = !anyActive;
 }
 
-/* ----- ボトムシート（メーカー → 車種） ----- */
-let rnItemSheet = null, rnItemBackdrop = null, rnItemList = null, rnItemFilter = null, rnItemTitle = null, rnItemMaker = null, rnItemLastFocus = null;
-function rnItemRenderSheet() {
-  const query = rnItemFilter.value.trim().toLocaleLowerCase();
-  rnItemList.replaceChildren();
-  const link = (href, label) => {
-    const a = document.createElement("a");
-    a.href = href;
-    a.innerHTML = `${rnEscape(label)} <span aria-hidden="true">&#8250;</span>`;
-    return a;
-  };
-  if (query) { /* 絞り込み入力があるときは、全メーカーの車種から探す */
-    rnItemTitle.textContent = "車種（年式）を選ぶ";
-    rnCarData.forEach((maker) => maker.models.forEach((model) => {
-      if ((maker.maker + " " + model.name).toLocaleLowerCase().includes(query)) rnItemList.append(link(model.url, maker.maker + " " + model.name));
-    }));
-    if (!rnItemList.children.length) {
-      const empty = document.createElement("div");
-      empty.className = "rn-sheet__empty";
-      empty.textContent = "該当する車種がありません";
-      rnItemList.append(empty);
-    }
-    return;
-  }
-  if (!rnItemMaker) {
-    rnItemTitle.textContent = "メーカーを選ぶ";
-    rnCarData.forEach((maker) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.innerHTML = `${rnEscape(maker.maker)} <span aria-hidden="true">&#8250;</span>`;
-      button.addEventListener("click", () => { rnItemMaker = maker; rnItemRenderSheet(); rnItemList.scrollTop = 0; });
-      rnItemList.append(button);
-    });
-    return;
-  }
-  rnItemTitle.textContent = `${rnItemMaker.maker}の車種（年式）を選ぶ`;
-  const back = document.createElement("button");
-  back.type = "button";
-  back.className = "rn-sheet__back";
-  back.textContent = "&#8249; メーカー一覧へ戻る";
-  back.addEventListener("click", () => { rnItemMaker = null; rnItemRenderSheet(); });
-  rnItemList.append(back);
-  rnItemMaker.models.forEach((model) => rnItemList.append(link(model.url, model.name)));
+/* ===== 車種から探す：プルダウン ===== */
+/* ===== 車種から探す：プルダウン ===== */
+function rnModelEntries() {
+  const maker = rnCarData.find((entry) => entry.slug === rnMaker.value);
+  rnFillSelect(rnModel, "車種を選択してください", maker ? maker.models.map((model, i) => ({ label: model.name, value: String(i) })) : []);
+  rnModel.disabled = !maker;
 }
-function rnItemOpenSheet(maker) {
-  if (!rnItemSheet) return;
-  rnItemLastFocus = document.activeElement;
-  rnItemMaker = maker;
-  rnItemFilter.value = "";
-  rnItemRenderSheet();
-  rnItemBackdrop.hidden = false;
-  rnItemSheet.setAttribute("aria-hidden", "false");
-  requestAnimationFrame(() => rnItemSheet.classList.add("is-open"));
-  document.body.style.overflow = "hidden";
+
+/* ===== 車種から探す：メーカーボタン＋ボトムシート ===== */
+function rnRenderMakerGrid() {
+  if (!rnMakerGrid) return;
+  rnMakerGrid.querySelectorAll("a.rn-maker-button").forEach((a) => a.remove());   // ← 追加
+  rnCarData.forEach((maker) => {
+    const link = document.createElement("a");
+    link.className = "rn-maker-button";
+    link.href = maker.url || `/view/category/${maker.slug}`; /* JavaScriptが動かないときはメーカーのカテゴリへ移動 */
+    link.textContent = maker.maker;
+    if (maker.models && maker.models.length) {
+      link.addEventListener("click", (event) => {
+        event.preventDefault();
+        rnOpenSheet(maker);
+      });
+    } /* 車種（子カテゴリ）がないメーカーは、そのままカテゴリへ移動 */
+    rnMakerGrid.append(link);
+  });
+}
+function rnRenderSheetList(maker) {
+  rnSheetList.replaceChildren();
+  const hasRows = maker.models.some((model) => model.row);
+  const models = maker.models.slice();
+  if (hasRows) {
+    models.sort((a, b) => rnRowOrder.indexOf(a.row) - rnRowOrder.indexOf(b.row));
+  }
+  let currentRow = null;
+  models.forEach((model) => {
+    if (hasRows && model.row !== currentRow) {
+      currentRow = model.row;
+      const group = document.createElement("div");
+      group.className = "rn-sheet__group";
+      group.textContent = currentRow || "その他";
+      rnSheetList.append(group);
+    }
+    const a = document.createElement("a");
+    a.href = model.url;
+    a.innerHTML = `${rnEscape(model.name)} <span aria-hidden="true">\u203A</span>`;
+    rnSheetList.append(a);
+  });
+}
+function rnOpenSheet(maker) {
+  rnLastFocus = document.activeElement;
+  rnSheetTitle.textContent = `${maker.maker}の車種（年式）を選ぶ`;
+  rnRenderSheetList(maker);
+  rnSheetFilter.value = "";
+  rnBackdrop.hidden = false;
+  rnSheet.setAttribute("aria-hidden", "false");
+  requestAnimationFrame(() => rnSheet.classList.add("is-open"));
+  document.body.style.overflow = "hidden"; /* 開いている間は背面をスクロールさせない */
   document.getElementById("rn-sheet-close").focus();
 }
-function rnItemCloseSheet() {
-  rnItemSheet.classList.remove("is-open");
-  rnItemSheet.setAttribute("aria-hidden", "true");
-  rnItemBackdrop.hidden = true;
+function rnCloseSheet() {
+  rnSheet.classList.remove("is-open");
+  rnSheet.setAttribute("aria-hidden", "true");
+  rnBackdrop.hidden = true;
   document.body.style.overflow = "";
-  if (rnItemLastFocus && rnItemLastFocus.focus) rnItemLastFocus.focus();
+  if (rnLastFocus && rnLastFocus.focus) rnLastFocus.focus();
 }
-function rnItemInitSheet() {
-  rnItemSheet = document.getElementById("rn-sheet");
-  rnItemBackdrop = document.getElementById("rn-backdrop");
-  rnItemList = document.getElementById("rn-sheet-list");
-  rnItemFilter = document.getElementById("rn-sheet-filter");
-  rnItemTitle = document.getElementById("rn-sheet-title");
-  if (!(rnItemSheet && rnItemBackdrop && rnItemList && rnItemFilter && rnItemTitle)) { rnItemSheet = null; return; }
-  document.getElementById("rn-sheet-close").addEventListener("click", rnItemCloseSheet);
-  rnItemBackdrop.addEventListener("click", rnItemCloseSheet);
-  rnItemFilter.addEventListener("input", rnItemRenderSheet);
-  document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !rnItemBackdrop.hidden) rnItemCloseSheet(); });
-}
-
-/* ----- 「ご購入の安心について」をカートボタンの直前へ ----- */
-function rnItemMoveAssure() {
-  const assure = document.getElementById("rn-item-assure");
-  if (!assure) return;
-  const targets = Array.from(document.querySelectorAll(".add-cart .modal-open, .add-cart .favorite-wrap, .option-image-checkout-wrap"))
-    .filter((el) => !el.closest("table.sku"));
-  if (targets.length) targets[0].parentNode.insertBefore(assure, targets[0]);
-}
-
-/* ----- 画面下の固定カートバー ----- */
-function rnItemCartButton() {
-  return Array.from(document.querySelectorAll(".add-cart .add-cart-btn, .add-cart .subscription-btn"))
-    .find((button) => !button.classList.contains("sku-btn") && button.offsetParent !== null) || null;
-}
-function rnItemInitBar() {
-  const bar = document.getElementById("rn-item-bar");
-  const button = document.getElementById("rn-item-bar-btn");
-  const priceBox = document.getElementById("rn-item-bar-price");
-  if (!bar || !button || !priceBox) return;
-  /* 価格をバーに反映。オプション（セットなど）を選んで商品ページの価格が変わったときも、自動で追従します */
-  const syncPrice = () => {
-    const priceEl = document.querySelector(".item-price-wrap .sale-price, .item-price-wrap .item-price, .item-price-wrap .product-price-block, .item-price-wrap .subscription-price");
-    if (!priceEl) return;
-    const clone = priceEl.cloneNode(true);
-    clone.querySelectorAll(".item-tax, small").forEach((el) => el.remove());
-    const text = clone.textContent.replace(/\s+/g, "").trim(); /* 「￥3,980」のように、数字が入れ子のspanに入っていても拾う */
-    if (text && text !== priceBox.dataset.rnPrice) {
-      priceBox.dataset.rnPrice = text;
-      priceBox.innerHTML = `${rnEscape(text)}<small>税込</small>`;
+function rnFilterSheet() {
+  const query = rnSheetFilter.value.trim().toLocaleLowerCase();
+  let groupHeader = null;
+  let groupVisible = false;
+  const flush = () => { if (groupHeader) groupHeader.hidden = !groupVisible; };
+  Array.from(rnSheetList.children).forEach((item) => {
+    if (item.classList.contains("rn-sheet__group")) {
+      flush();
+      groupHeader = item;
+      groupVisible = false;
+            } else {
+      const match = item.textContent.toLocaleLowerCase().includes(query);
+      item.hidden = !match;
+      if (match) groupVisible = true;
     }
-  };
-  syncPrice();
-  const priceArea = document.querySelector(".rn-item .item-detail");
-  if (priceArea && "MutationObserver" in window) {
-    new MutationObserver(syncPrice).observe(priceArea, { childList: true, subtree: true, characterData: true });
+  });
+  flush();
+}
+
+/* ===== 一覧（MakeShopのタグに差し替える部分） ===== */
+function rnRenderContent() {
+  const categoryGrid = document.getElementById("rn-category-grid");
+  if (categoryGrid) {
+    categoryGrid.replaceChildren();   // ← 追加
+    rnCategories.forEach((name, index) => {
+      const a = document.createElement("a");
+      a.className = "rn-category";
+      a.href = rnFindCategoryUrl(name) || `/view/category/category-${index + 1}`;
+      a.append(rnPlaceholder());
+      const title = document.createElement("span");
+      title.className = "rn-category__name";
+      title.textContent = name;
+      a.append(title);
+      categoryGrid.append(a);
+    });
   }
-  document.addEventListener("change", () => setTimeout(syncPrice, 0), true);
-  const soldOut = document.querySelector(".add-cart .disabled-btn") && !document.querySelector(".add-cart .add-cart-btn, .add-cart .subscription-btn");
-  const restock = document.querySelector(".add-cart .restock-btn");
-  if (soldOut && !restock) { button.textContent = "売り切れ"; button.disabled = true; }
-  else if (restock) button.textContent = "再入荷お知らせ";
-  button.addEventListener("click", () => {
-    const target = rnItemCartButton() || (restock && restock.offsetParent !== null ? restock : null);
-    if (target) { target.click(); return; }
-    /* 選択肢（種類・SKU）を選ぶ必要があるときは、その位置までスクロール */
-    const options = document.querySelector(".item-option, .option-image-wrap, table.sku, .add-cart");
-    if (options) options.scrollIntoView({ behavior: "smooth", block: "center" });
-  });
-  bar.hidden = false;
+  const newItems = document.getElementById("rn-new-items");
+  if (newItems) {
+    rnProducts.forEach((product) => {
+      const card = document.createElement("a");
+      card.className = "rn-product-card";
+      card.href = "#new-items";
+      card.append(rnPlaceholder());
+      const name = document.createElement("p"); name.textContent = product.name;
+      const price = document.createElement("strong"); price.textContent = product.price;
+      card.append(name, price); newItems.append(card);
+    });
+  }
+  const ranking = document.getElementById("rn-ranking");
+  if (ranking) {
+    rnRanked.slice(0, 3).forEach((product, index) => {
+      const card = document.createElement("a"); card.className = "rn-rank-card"; card.href = "#ranking";
+      card.append(rnPlaceholder());
+      const rank = document.createElement("span"); rank.className = "rn-rank-number"; rank.textContent = `${index + 1}位`;
+      const name = document.createElement("p"); name.textContent = product.name;
+      const price = document.createElement("strong"); price.textContent = product.price;
+      card.append(rank, name, price); ranking.append(card);
+    });
+  }
+  const notices = document.getElementById("rn-notices");
+  if (notices) {
+    rnNotices.slice(0, 3).forEach((notice) => {
+      const li = document.createElement("li");
+      const date = document.createElement("time"); date.textContent = notice.date;
+      const title = document.createElement("span"); title.textContent = notice.title;
+      li.append(date, title); notices.append(li);
+    });
+  }
 }
 
-/* ----- PC：車種欄を、商品名（item-title）の上＝右の商品情報の先頭へ移動（スマホは元の位置） ----- */
-function rnItemPlaceCar() {
-  const wrap = document.getElementById("rn-item-car");
-  const info = document.querySelector(".rn-item .item-detail");
-  if (!wrap || !info || !window.matchMedia) return;
-  const home = { parent: wrap.parentNode, next: wrap.nextSibling };
-  const mq = window.matchMedia("(min-width: 900px)");
-  const place = () => {
-    if (mq.matches) info.insertBefore(wrap, info.firstChild);
-    else home.parent.insertBefore(wrap, home.next);
+/* ===== メインバナー（ループ、自動送り、手動スワイプ） ===== */
+/* ===== メインバナー（ループ、自動送り、手動スワイプ） ===== */
+const rnHeroInterval = 5000; /* メインバナーが自動で切り替わる間隔（ミリ秒）。0にすると自動切替なし */
+function rnInitHeroDots() {
+  const track = document.getElementById("rn-hero-track");
+  const stage = document.getElementById("rn-hero-stage") || (track && track.parentElement);
+  const dotsBox = document.getElementById("rn-dots");
+  if (!track || !dotsBox || track.children.length < 2) return;
+  /* 保存ファイルなど、すでに初期化済みの場合は複製と矢印を取り除いてからやり直す */
+  Array.from(track.children).forEach((slide) => {
+    if (slide.getAttribute("aria-hidden") === "true") slide.remove();
+  });
+  stage.querySelectorAll(".rn-hero__arrow").forEach((b) => b.remove());
+  const originals = Array.from(track.children);
+  const count = originals.length;
+  const firstImage = originals[0].querySelector("img");
+  if (firstImage) firstImage.loading = "eager";
+  const makeClone = (slide) => {
+    const clone = slide.cloneNode(true);
+    clone.setAttribute("aria-hidden", "true");
+    clone.querySelectorAll("a,button").forEach((element) => element.setAttribute("tabindex", "-1"));
+    clone.querySelectorAll("img").forEach((image) => { image.alt = ""; image.loading = "eager"; });
+    return clone;
   };
-  place();
-  if (mq.addEventListener) mq.addEventListener("change", place); else if (mq.addListener) mq.addListener(place);
+  track.insertBefore(makeClone(originals[count - 1]), originals[0]);
+  track.append(makeClone(originals[0]));
+  track.classList.add("rn-is-positioning", "rn-js");
+
+  /* 画像の枚数ぶんのドット（クリックでその画像へ） */
+  dotsBox.textContent = "";
+  const dots = originals.map((slide, i) => {
+    const dot = document.createElement("button");
+    dot.type = "button";
+    dot.setAttribute("aria-label", `${i + 1}枚目のバナーを表示`);
+    dotsBox.append(dot);
+    return dot;
+  });
+  /* 左右の矢印（PCのみ表示） */
+  const makeArrow = (dir, label) => {
+      const button = document.createElement("button");
+      button.type = "button";
+    button.className = `rn-hero__arrow rn-hero__arrow--${dir}`;
+    button.setAttribute("aria-label", label);
+    stage.append(button);
+    return button;
+  };
+  const prevButton = makeArrow("prev", "前のバナー");
+  const nextButton = makeArrow("next", "次のバナー");
+
+  let slideIndex = 1; // 先頭の本画像。左側に最後の画像（複製）を表示します。
+  let timer = null;
+  let settleTimer = null;
+  let autoStartTimer = null;
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const setActiveDot = (index) => {
+    const originalIndex = (index - 1 + count) % count;
+    dots.forEach((dot, i) => { dot.classList.toggle("is-active", i === originalIndex); if (i === originalIndex) dot.setAttribute("aria-current", "true"); else dot.removeAttribute("aria-current"); });
+    Array.from(track.children).forEach((slide, i) => slide.classList.toggle("is-current", i === index));
+  };
+  const slideLeft = (index) => {
+    const slide = track.children[index];
+    const trackRect = track.getBoundingClientRect();
+    const slideRect = slide.getBoundingClientRect();
+    return track.scrollLeft + slideRect.left - trackRect.left - (track.clientWidth - slideRect.width) / 2;
+  };
+  const goTo = (index, smooth = true) => {
+    slideIndex = index;
+    const left = slideLeft(index);
+    if (smooth) {
+      track.scrollTo({ left, behavior: "smooth" });
+    } else {
+      const snapType = track.style.scrollSnapType;
+      track.style.scrollSnapType = "none";
+      track.scrollLeft = left;
+      requestAnimationFrame(() => { track.style.scrollSnapType = snapType; });
+    }
+    setActiveDot(index);
+  };
+  const normalizeLoopEdge = () => {
+    if (slideIndex === count + 1) goTo(1, false);
+    else if (slideIndex === 0) goTo(count, false);
+  };
+  const step = (dir) => {
+    normalizeLoopEdge();
+    goTo(slideIndex + dir);
+    window.clearTimeout(settleTimer);
+    settleTimer = window.setTimeout(normalizeLoopEdge, 650);
+  };
+  const startAuto = () => {
+    if (timer || document.hidden || !rnHeroInterval || reduced) return;
+    timer = window.setInterval(() => step(1), rnHeroInterval);
+  };
+  const stopAuto = () => {
+    window.clearInterval(timer);
+    timer = null;
+  };
+  const restartAuto = () => { stopAuto(); startAuto(); };
+
+  prevButton.addEventListener("click", () => { step(-1); restartAuto(); });
+  nextButton.addEventListener("click", () => { step(1); restartAuto(); });
+  dots.forEach((dot, i) => dot.addEventListener("click", () => {
+    normalizeLoopEdge();
+    goTo(i + 1);
+    window.clearTimeout(settleTimer);
+    settleTimer = window.setTimeout(normalizeLoopEdge, 650);
+    restartAuto();
+  }));
+
+  const initializeFirstSlide = () => {
+    stopAuto();
+    window.clearTimeout(autoStartTimer);
+    track.classList.add("rn-is-positioning");
+    // レイアウトとブラウザーのスクロール位置復元が落ち着いてから、1枚目を中央に配置します。
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      goTo(1, false);
+      requestAnimationFrame(() => track.classList.remove("rn-is-positioning"));
+    }));
+    autoStartTimer = window.setTimeout(startAuto, rnHeroInterval || 0);
+  };
+  initializeFirstSlide();
+  window.addEventListener("pageshow", initializeFirstSlide);
+  window.addEventListener("resize", () => goTo(slideIndex, false));
+  track.addEventListener("scroll", () => {
+    window.clearTimeout(settleTimer);
+    settleTimer = window.setTimeout(() => {
+      const trackCenter = track.getBoundingClientRect().left + track.clientWidth / 2;
+      let closest = 0;
+      let distance = Number.POSITIVE_INFINITY;
+      Array.from(track.children).forEach((slide, index) => {
+        const rect = slide.getBoundingClientRect();
+        const delta = Math.abs(rect.left + rect.width / 2 - trackCenter);
+        if (delta < distance) { closest = index; distance = delta; }
+      });
+      slideIndex = closest;
+      setActiveDot(slideIndex);
+      normalizeLoopEdge();
+    }, 120);
+  }, { passive: true });
+  track.addEventListener("pointerdown", stopAuto, { passive: true });
+  track.addEventListener("pointerup", startAuto, { passive: true });
+  track.addEventListener("pointercancel", startAuto, { passive: true });
+  stage.addEventListener("mouseenter", stopAuto);
+  stage.addEventListener("mouseleave", startAuto);
+  stage.addEventListener("focusin", stopAuto);
+  stage.addEventListener("focusout", startAuto);
+  document.addEventListener("visibilitychange", () => document.hidden ? stopAuto() : startAuto());
 }
 
-/* 商品画像：メイン画像（複数画像）と「追加商品画像」を1つにまとめて、横にスワイプ／矢印で切り替えるギャラリーにする。
-   下のサムネイルと連動（slick は使わず、外部ライブラリ不要）。追加商品画像の説明文は、表示中の画像の下に出します。
-   画像をタップすると拡大表示（GLightbox が読み込まれている場合）。
-   ※ MakeShop標準のJS（上の方にある $('.gallery').slick(...) など）が先に動いても大丈夫なよう、slick の複製スライドは除いて集めます。 */
-function rnItemBuildGallery(box, items) {
-  box.querySelectorAll(".rn-gallery, .rn-gallery__dots, .rn-gallery__desc, .rn-gallery__thumbs").forEach((el) => el.remove());
+/* ===== 車種から探す：ジャンルのプルダウン（車種を選ぶと、その車種の genres から作る） ===== */
+function rnGenreEntries() {
+  const maker = rnCarData.find((entry) => entry.slug === rnMaker.value);
+  const model = maker && rnModel.value !== "" ? maker.models[Number(rnModel.value)] : null;
+  const genres = (model && model.genres) || {};
+  const names = rnGenres.filter((name) => genres[name]).concat(Object.keys(genres).filter((name) => !rnGenres.includes(name)));
+  rnFillSelect(rnGenre, names.length ? "ジャンルを選択してください" : "（ジャンル指定なし）", (names.length ? [{ label: "すべて", value: "__all__" }] : []).concat(names.map((name) => ({ label: name, value: name }))));
+  rnGenre.disabled = !names.length;
+}
+
+const rnNewSliderInterval = 3000; /* 1枚ずつ自動で流れる間隔（ミリ秒）。3000 = 3秒。0にすると自動送りなし */
+/* ===== 新商品スライダー（PC：左右の矢印で送る。スマホは横スワイプのまま） =====
+   module-new.html の .rn-new-list を、矢印付きの枠で包みます。JSが動かなくても、横スクロールで見られます。 */
+function rnInitSlider(list, interval) {
+  if (!list || list.dataset.rnSlider) return;
+  list.dataset.rnSlider = "1";
   const wrap = document.createElement("div");
-  wrap.className = "rn-gallery";
-  const track = document.createElement("ul");
-  track.className = "rn-gallery__track";
-  const dots = document.createElement("div");
-  dots.className = "rn-gallery__dots";
-  const desc = document.createElement("div");
-  desc.className = "rn-gallery__desc";
-  const thumbList = document.createElement("ul");
-  thumbList.className = "rn-gallery__thumbs"; /* MakeShop標準JSの slick（.choice-btn）に触られないよう、別の名前にしています */
-
-  let index = 0;
-  const thumbEls = [], dotEls = [];
-  items.forEach((it, i) => {
-    const li = document.createElement("li");
-    const a = document.createElement("a");
-    a.href = it.src; a.className = "glightbox"; a.dataset.caption = it.alt;
-    const img = document.createElement("img");
-    img.src = it.src; img.alt = it.alt; img.className = "item-image";
-    if (i > 0) img.loading = "lazy";
-    a.append(img); li.append(a); track.append(li);
-
-    const tli = document.createElement("li");
-    const timg = document.createElement("img");
-    timg.src = it.src; timg.alt = it.alt; timg.loading = "lazy";
-    tli.append(timg); tli.addEventListener("click", () => go(i)); thumbList.append(tli); thumbEls.push(tli);
-
-    const dot = document.createElement("button");
-    dot.type = "button"; dot.setAttribute("aria-label", (i + 1) + "枚目の画像");
-    dot.addEventListener("click", () => go(i)); dots.append(dot); dotEls.push(dot);
-  });
-  const makeArrow = (direction, label) => {
+  wrap.className = "rn-slider";
+  list.parentNode.insertBefore(wrap, list);
+  wrap.append(list);
+  const makeButton = (direction, label) => {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "rn-gallery__arrow rn-gallery__arrow--" + direction;
+    button.className = "rn-slider__button rn-slider__button--" + direction;
     button.setAttribute("aria-label", label);
     wrap.append(button);
     return button;
   };
-  wrap.prepend(track);
-  const prev = makeArrow("prev", "前の画像");
-  const next = makeArrow("next", "次の画像");
-  const mark = () => {
-    dotEls.forEach((d, i) => d.classList.toggle("is-active", i === index));
-    thumbEls.forEach((t, i) => t.classList.toggle("is-active", i === index));
-    prev.disabled = index <= 0;
-    next.disabled = index >= items.length - 1;
-    desc.innerHTML = items[index].desc;
-    desc.hidden = !items[index].desc;
+  const prev = makeButton("prev", "前の商品を見る");
+  const next = makeButton("next", "次の商品を見る");
+  const move = (direction) => {
+    const card = list.firstElementChild;
+    if (!card) return;
+    const gap = parseFloat(getComputedStyle(list).columnGap) || 0;
+    const cardWidth = card.getBoundingClientRect().width + gap;
+    const atEnd = list.scrollLeft + list.clientWidth >= list.scrollWidth - 2;
+    const atStart = list.scrollLeft <= 2;
+    if (direction > 0 && atEnd) list.scrollTo({ left: 0, behavior: "smooth" });
+    else if (direction < 0 && atStart) list.scrollTo({ left: list.scrollWidth, behavior: "smooth" });
+    else list.scrollBy({ left: direction * cardWidth, behavior: "smooth" }) /* 1枚ずつ */;
   };
-  const go = (i) => {
-    index = Math.max(0, Math.min(items.length - 1, i));
-    track.scrollTo({ left: index * track.clientWidth, behavior: "smooth" });
-    mark();
+  /* 自動で流れる動き：rnNewSliderInterval ミリ秒ごとに次へ（0にすると自動送りなし）。
+     マウスを乗せている間・キーボード操作中・タッチ中・タブが非表示の間は止まります。動きを減らす設定のOSでは自動送りしません。 */
+  let timer = null;
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const stop = () => { if (timer) { clearInterval(timer); timer = null; } };
+  const start = () => {
+    stop();
+    if (!interval || reduced) return;
+    timer = setInterval(() => {
+      if (document.hidden || wrap.classList.contains("rn-slider--static")) return;
+      move(1);
+    }, interval);
   };
-  prev.addEventListener("click", () => go(index - 1));
-  next.addEventListener("click", () => go(index + 1));
-  let raf = 0;
-  track.addEventListener("scroll", () => {
-    cancelAnimationFrame(raf);
-    raf = requestAnimationFrame(() => {
-      const i = Math.round(track.scrollLeft / (track.clientWidth || 1));
-      if (i !== index) { index = i; mark(); }
+  prev.addEventListener("click", () => { move(-1); start(); });
+  next.addEventListener("click", () => { move(1); start(); });
+  wrap.addEventListener("mouseenter", stop);
+  wrap.addEventListener("mouseleave", start);
+  wrap.addEventListener("focusin", stop);
+  wrap.addEventListener("focusout", start);
+  wrap.addEventListener("touchstart", stop, { passive: true });
+  wrap.addEventListener("touchend", start, { passive: true });
+  start();
+  const update = () => wrap.classList.toggle("rn-slider--static", list.scrollWidth <= list.clientWidth + 2);
+  update();
+  window.addEventListener("resize", update);
+  window.addEventListener("load", update);
+}
+
+function rnInitNewSlider() { rnInitSlider(document.querySelector(".rn-new-list"), rnNewSliderInterval); }
+
+/* ===== 最新車種から探す：2段の横スクロール（画像はカテゴリページへのリンク。裏返しなし） ===== */
+function rnInitNewCars() { /* 特別な処理は不要（リンクのみ） */ }
+
+/* ===== 初期化（トップページ以外では何もしません） ===== */
+function rnTopInit() {
+  if (typeof rnCarData === "undefined") return; /* common.js が読み込まれていない */
+  rnMaker = document.getElementById("rn-maker");
+  rnModel = document.getElementById("rn-model");
+  rnGenre = document.getElementById("rn-genre");
+  rnMakerGrid = document.getElementById("rn-maker-grid");
+  rnSheet = document.getElementById("rn-sheet");
+  rnBackdrop = document.getElementById("rn-backdrop");
+  rnSheetList = document.getElementById("rn-sheet-list");
+  rnSheetFilter = document.getElementById("rn-sheet-filter");
+  rnSheetTitle = document.getElementById("rn-sheet-title");
+
+  /* 車種検索フォーム */
+  const carForm = document.getElementById("rn-car-form");
+  if (carForm && rnMaker && rnModel && rnGenre) {
+    /*rnCarData.forEach((maker) => rnMaker.add(new Option(maker.maker, maker.slug)));*/
+    rnFillSelect(rnMaker, "メーカーを選択してください", rnCarData.map((maker) => ({ label: maker.maker, value: maker.slug })));
+    rnGenreEntries();
+    rnMaker.addEventListener("change", () => { rnModelEntries(); rnGenreEntries(); });
+    rnModel.addEventListener("change", rnGenreEntries);
+    carForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const maker = rnCarData.find((entry) => entry.slug === rnMaker.value);
+      const model = maker && maker.models[Number(rnModel.value)];
+      if (!model) return;
+      const genre = rnGenre.value;
+      /* ジャンルを選んでいれば、そのジャンルのカテゴリURLへ。未選択・URLなしなら車種のカテゴリページへ */
+      window.location.href = (genre && model.genres && model.genres[genre]) || model.url;
     });
-  }, { passive: true });
-  if (!box.dataset.rnResize) {
-    box.dataset.rnResize = "1";
-    window.addEventListener("resize", () => { const t = box.querySelector(".rn-gallery__track"); if (t) t.scrollLeft = 0; });
   }
 
-  box.prepend(wrap);
-  if (items.length > 1) { wrap.after(dots); dots.after(desc); desc.after(thumbList); }
-  else { wrap.classList.add("rn-gallery--single"); wrap.after(desc); }
-  mark();
-  if (window.GLightbox) { if (window.rnGlightbox && window.rnGlightbox.destroy) window.rnGlightbox.destroy(); window.rnGlightbox = GLightbox({ selector: ".glightbox", loop: true }); }
-}
-function rnItemInitGallery() {
-  const box = document.querySelector(".rn-item .detail > .item-image");
-  if (!box || box.dataset.rnGallery) return;
-  box.dataset.rnGallery = "1";
-  const collect = (nodes, fn) => nodes.forEach(fn);
-  const toItem = (img, desc) => (img && img.getAttribute("src")) ? { src: img.getAttribute("src"), alt: img.getAttribute("alt") || "", desc: desc || "" } : null;
-  const base = [], add = [];
-  const galleryImgs = Array.from(box.querySelectorAll(".gallery li img")).filter((img) => !img.closest(".slick-cloned"));
-  if (galleryImgs.length) collect(galleryImgs, (img) => { const t = toItem(img); if (t) base.push(t); });
-  else { const t = toItem(box.querySelector(".main-image img")); if (t) base.push(t); }
-  box.querySelectorAll(".add-image-list").forEach((el) => {
-    const d = el.querySelector(".add-description");
-    const t = toItem(el.querySelector("img"), d ? d.innerHTML.trim() : "");
-    if (t) add.push(t);
-  });
-  if (!base.length && !add.length) return;
-  box.querySelectorAll(".gallery, .choice-btn, .main-image, .add-image-section").forEach((el) => el.remove());
-  box._rnAdd = add;
-  rnItemBuildGallery(box, base.concat(add));
-}
+  /* 車種選択ボトムシート */
+  if (rnSheet && rnBackdrop && rnSheetList && rnSheetFilter && rnSheetTitle) {
+    rnRenderMakerGrid();
+    const sheetClose = document.getElementById("rn-sheet-close");
+    if (sheetClose) sheetClose.addEventListener("click", rnCloseSheet);
+    rnBackdrop.addEventListener("click", rnCloseSheet);
+    rnSheetFilter.addEventListener("input", rnFilterSheet);
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !rnBackdrop.hidden) rnCloseSheet();
+    });
+  }
 
-/* オプションの画像が選ばれたとき、同じ画像のサムネイルを選んだことにする（標準の処理は .choice-btn 前提のため置き換え） */
-function showOptionImage(url) {
-  if (!url) return;
-  const img = Array.from(document.querySelectorAll(".rn-item .rn-gallery__thumbs img")).find((el) => el.getAttribute("src") === url);
-  if (img) img.click();
+  rnRenderContent();
+  rnInitDailyCampaigns();
+  rnInitHeroDots();
+  rnInitNewSlider();
+  rnInitNewCars();
 }
-
-/* オプション（種類）の画像に切り替わったとき：MakeShop標準の処理は slick 前提のため、このギャラリー用に置き換え。
-   オプションに画像があればそれ＋追加商品画像、なければ「画像なし」＋追加商品画像 を表示します。 */
-function MakeShop_afterItemOptionInformation(data) {
-  const box = document.querySelector(".rn-item .detail > .item-image");
-  if (!box || !box.dataset.rnGallery) return;
-  const list = (data && data.optionRelatedImageList) || [];
-  const base = list.length
-    ? list.map((image) => ({ src: image.imageL, alt: "", desc: "" }))
-    : [{ src: "/view/images/common/noimage.png", alt: "", desc: "" }];
-  rnItemBuildGallery(box, base.concat(box._rnAdd || []));
-}
-
-function rnItemInit() {
-  if (!document.querySelector(".rn-item")) return;
-  document.body.classList.add("rn-item-page");
-  if (typeof rnCarData !== "undefined") { rnItemInitCar(); rnItemInitSheet(); }
-  rnItemPlaceCar();
-  rnItemMoveAssure();
-  rnItemInitBar();
-  rnItemInitGallery();
-}
-if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", rnItemInit);
-else rnItemInit();
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", rnTopInit);
+else rnTopInit();
